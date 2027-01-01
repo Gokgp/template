@@ -762,6 +762,91 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .modal form {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .modal-body {
+      padding: 20px;
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 160px;
+      gap: 12px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .form-label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .form-control {
+      width: 100%;
+      padding: 9px 12px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      font-size: 13.5px;
+    }
+
+    textarea.form-control {
+      font-family: var(--font-mono);
+      min-height: 220px;
+      resize: vertical;
+      line-height: 1.55;
+    }
+
+    .form-hint {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .modal-footer {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      background: var(--bg-app);
+      flex-shrink: 0;
+    }
+
+    .btn-save-blue {
+      background: #0284c7;
+      color: #ffffff;
+      font-weight: 600;
+      padding: 8px 16px;
+    }
+    .btn-save-blue:hover {
+      background: #0369a1;
     }
 
     .modal-title {
@@ -1114,7 +1199,10 @@
         </div>
         <div class="modal-footer">
           <button type="button" id="cancelTemplateModalBtn" class="btn btn-secondary">Cancel</button>
-          <button type="submit" class="btn btn-primary">Save Master Template</button>
+          <button type="submit" id="saveTemplateBtn" class="btn btn-save-blue" title="Save template (Ctrl+S / Cmd+S)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+            Save Template
+          </button>
         </div>
       </form>
     </div>
@@ -2295,6 +2383,17 @@ IMPRESSION:
             if (els.templateModal.classList.contains('open')) closeTemplateModal();
             if (els.confirmModal.classList.contains('open')) closeConfirmModal();
             if (els.githubSyncModal.classList.contains('open')) closeGithubModal();
+            return;
+          }
+
+          // Ctrl+S / Cmd+S saves the template when Master Template Editor modal is open
+          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && els.templateModal.classList.contains('open')) {
+            e.preventDefault();
+            if (typeof els.templateForm.requestSubmit === 'function') {
+              els.templateForm.requestSubmit();
+            } else {
+              els.templateForm.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+            }
             return;
           }
 
