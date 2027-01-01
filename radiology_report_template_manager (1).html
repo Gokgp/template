@@ -1,0 +1,2335 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RadTemp — Offline Radiology Report Template Manager</title>
+  <style>
+    /* ==========================================================================
+       DESIGN TOKENS & THEMING (Dark Mode Default for Radiology Reading Rooms)
+       ========================================================================== */
+    :root {
+      --bg-app: #0b0f17;
+      --bg-surface: #111827;
+      --bg-surface-hover: #1a2234;
+      --bg-elevated: #1e293b;
+      --bg-input: #0d131f;
+      --border-subtle: #1f2937;
+      --border-strong: #334155;
+
+      --text-primary: #e2e8f0;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      --accent-primary: #2dd4bf;
+      --accent-primary-hover: #14b8a6;
+      --accent-primary-dim: rgba(45, 212, 191, 0.12);
+      --accent-blue: #38bdf8;
+      --accent-blue-dim: rgba(56, 189, 248, 0.12);
+
+      --danger: #f87171;
+      --danger-hover: #ef4444;
+      --danger-dim: rgba(248, 113, 113, 0.12);
+      --warning: #fbbf24;
+      --warning-dim: rgba(251, 191, 36, 0.12);
+
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+      --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.5);
+      --shadow-lg: 0 12px 28px rgba(0, 0, 0, 0.65);
+
+      --radius-sm: 6px;
+      --radius-md: 8px;
+      --radius-lg: 12px;
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    [data-theme="light"] {
+      --bg-app: #f1f5f9;
+      --bg-surface: #ffffff;
+      --bg-surface-hover: #f8fafc;
+      --bg-elevated: #e2e8f0;
+      --bg-input: #ffffff;
+      --border-subtle: #e2e8f0;
+      --border-strong: #cbd5e1;
+
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+
+      --accent-primary: #0d9488;
+      --accent-primary-hover: #0f766e;
+      --accent-primary-dim: rgba(13, 148, 136, 0.1);
+      --accent-blue: #0284c7;
+      --accent-blue-dim: rgba(2, 132, 199, 0.1);
+
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --danger-dim: rgba(220, 38, 38, 0.1);
+      --warning: #d97706;
+      --warning-dim: rgba(217, 119, 6, 0.12);
+
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+      --shadow-lg: 0 12px 28px rgba(15, 23, 42, 0.14);
+    }
+
+    /* ==========================================================================
+       RESET & BASE STYLES
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      font-family: var(--font-sans);
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      font-size: 14px;
+      line-height: 1.5;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--accent-primary);
+      outline-offset: 1px;
+    }
+
+    svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--border-strong);
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--text-muted);
+    }
+
+    /* ==========================================================================
+       LAYOUT SHELL
+       ========================================================================== */
+    .app-container {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* Header */
+    .app-header {
+      height: 56px;
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      flex-shrink: 0;
+      z-index: 20;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .brand-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: var(--radius-md);
+      background: var(--accent-primary-dim);
+      color: var(--accent-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid rgba(45, 212, 191, 0.25);
+    }
+
+    .brand-badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      letter-spacing: 0.02em;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .mobile-menu-btn {
+      display: none;
+      padding: 8px;
+      border-radius: var(--radius-sm);
+      color: var(--text-secondary);
+    }
+
+    .mobile-menu-btn:hover {
+      background: var(--bg-surface-hover);
+      color: var(--text-primary);
+    }
+
+    /* Buttons */
+    .btn {
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      font-weight: 500;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .btn-ghost {
+      color: var(--text-secondary);
+      background: transparent;
+    }
+    .btn-ghost:hover {
+      background: var(--bg-surface-hover);
+      color: var(--text-primary);
+    }
+
+    .btn-secondary {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+    }
+    .btn-secondary:hover {
+      background: var(--bg-surface-hover);
+      border-color: var(--text-muted);
+    }
+
+    .btn-primary {
+      background: var(--accent-primary);
+      color: #042f2e;
+      font-weight: 600;
+    }
+    [data-theme="light"] .btn-primary {
+      color: #ffffff;
+    }
+    .btn-primary:hover {
+      background: var(--accent-primary-hover);
+    }
+
+    .btn-accent-soft {
+      background: var(--accent-blue-dim);
+      color: var(--accent-blue);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+    .btn-accent-soft:hover {
+      background: rgba(56, 189, 248, 0.2);
+    }
+
+    .btn-danger-soft {
+      background: var(--danger-dim);
+      color: var(--danger);
+      border: 1px solid rgba(248, 113, 113, 0.25);
+    }
+    .btn-danger-soft:hover {
+      background: rgba(248, 113, 113, 0.22);
+    }
+
+    .btn-danger {
+      background: var(--danger);
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .btn-danger:hover {
+      background: var(--danger-hover);
+    }
+
+    .btn-icon {
+      padding: 8px;
+      border-radius: var(--radius-sm);
+      color: var(--text-secondary);
+    }
+    .btn-icon:hover {
+      background: var(--bg-surface-hover);
+      color: var(--text-primary);
+    }
+
+    /* GitHub Sync Status Dot & Banner */
+    .sync-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      flex-shrink: 0;
+    }
+    .sync-dot.configured {
+      background: var(--accent-primary);
+      box-shadow: 0 0 0 2px var(--accent-primary-dim);
+    }
+
+    .token-input-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .token-input-wrapper .form-control {
+      padding-right: 40px;
+    }
+    .token-toggle-btn {
+      position: absolute;
+      right: 6px;
+      padding: 4px;
+      border-radius: var(--radius-sm);
+      color: var(--text-muted);
+    }
+    .token-toggle-btn:hover {
+      color: var(--text-primary);
+      background: var(--bg-surface-hover);
+    }
+
+    .sync-status-banner {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-input);
+      color: var(--text-secondary);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .sync-status-banner.success {
+      background: var(--accent-primary-dim);
+      border-color: rgba(45, 212, 191, 0.35);
+      color: var(--accent-primary);
+    }
+    .sync-status-banner.error {
+      background: var(--danger-dim);
+      border-color: rgba(248, 113, 113, 0.35);
+      color: var(--danger);
+    }
+    .sync-status-banner.loading {
+      background: var(--accent-blue-dim);
+      border-color: rgba(56, 189, 248, 0.35);
+      color: var(--accent-blue);
+    }
+    .sync-security-note {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      background: var(--bg-app);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      line-height: 1.45;
+    }
+
+    /* ==========================================================================
+       WORKSPACE (2-PANE)
+       ========================================================================== */
+    .workspace {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Left Sidebar */
+    .sidebar {
+      width: 340px;
+      min-width: 280px;
+      max-width: 420px;
+      background-color: var(--bg-surface);
+      border-right: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      z-index: 15;
+    }
+
+    .sidebar-controls {
+      padding: 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .search-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 10px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 8px 32px 8px 34px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      font-size: 13px;
+    }
+
+    .search-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .kbd-hint {
+      position: absolute;
+      right: 8px;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--bg-elevated);
+      color: var(--text-muted);
+      border: 1px solid var(--border-strong);
+      pointer-events: none;
+    }
+
+    .filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      background: var(--bg-input);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .pill:hover {
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    .pill.active {
+      background: var(--accent-primary-dim);
+      color: var(--accent-primary);
+      border-color: var(--accent-primary);
+    }
+
+    .sidebar-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px 6px;
+    }
+
+    .sidebar-count {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .template-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px 10px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .template-card {
+      padding: 12px;
+      border-radius: var(--radius-md);
+      background: transparent;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .template-card:hover {
+      background: var(--bg-surface-hover);
+      border-color: var(--border-subtle);
+    }
+
+    .template-card.active {
+      background: var(--accent-primary-dim);
+      border-color: rgba(45, 212, 191, 0.35);
+    }
+
+    .template-card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .template-card-title {
+      font-weight: 600;
+      font-size: 13.5px;
+      color: var(--text-primary);
+      line-height: 1.3;
+    }
+
+    .modality-badge {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      flex-shrink: 0;
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+    }
+
+    .modality-badge[data-mod="CT"] { background: rgba(56, 189, 248, 0.15); color: #38bdf8; }
+    .modality-badge[data-mod="MRI"] { background: rgba(167, 139, 250, 0.15); color: #a78bfa; }
+    .modality-badge[data-mod="X-Ray"] { background: rgba(251, 191, 36, 0.15); color: #fbbf24; }
+    .modality-badge[data-mod="Ultrasound"] { background: rgba(45, 212, 191, 0.15); color: #2dd4bf; }
+    .modality-badge[data-mod="Other"] { background: rgba(148, 163, 184, 0.15); color: #94a3b8; }
+
+    [data-theme="light"] .modality-badge[data-mod="CT"] { color: #0284c7; }
+    [data-theme="light"] .modality-badge[data-mod="MRI"] { color: #7c3aed; }
+    [data-theme="light"] .modality-badge[data-mod="X-Ray"] { color: #b45309; }
+    [data-theme="light"] .modality-badge[data-mod="Ultrasound"] { color: #0f766e; }
+    [data-theme="light"] .modality-badge[data-mod="Other"] { color: #475569; }
+
+    .template-card-tags {
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .empty-list {
+      text-align: center;
+      padding: 32px 16px;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    /* Right Main Pane */
+    .editor-pane {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--bg-app);
+      overflow: hidden;
+    }
+
+    .editor-header {
+      padding: 14px 20px;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .editor-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .editor-title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .editor-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .editor-tags {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .master-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Drafting Toolbar */
+    .editor-toolbar {
+      padding: 10px 20px;
+      background: var(--bg-app);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .placeholder-counter {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--warning-dim);
+      color: var(--warning);
+    }
+
+    .placeholder-counter.done {
+      background: var(--accent-primary-dim);
+      color: var(--accent-primary);
+    }
+
+    /* Textarea Container */
+    .editor-body {
+      flex: 1;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .report-textarea {
+      flex: 1;
+      width: 100%;
+      resize: none;
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 20px 24px;
+      font-family: var(--font-mono);
+      font-size: 14px;
+      line-height: 1.65;
+      color: var(--text-primary);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .report-textarea:focus {
+      border-color: var(--accent-primary);
+    }
+
+    /* Editor Footer */
+    .editor-footer {
+      padding: 8px 20px;
+      background: var(--bg-surface);
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-muted);
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent-primary);
+    }
+
+    .status-dot.modified {
+      background: var(--warning);
+    }
+
+    .empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      color: var(--text-muted);
+      padding: 32px;
+      text-align: center;
+    }
+
+    /* ==========================================================================
+       MODALS
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(2px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-lg);
+      width: 100%;
+      max-width: 680px;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal.modal-sm {
+      max-width: 420px;
+    }
+
+    .modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .modal-body {
+      padding: 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 160px;
+      gap: 12px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .form-label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .form-control {
+      width: 100%;
+      padding: 9px 12px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      font-size: 13.5px;
+    }
+
+    textarea.form-control {
+      font-family: var(--font-mono);
+      min-height: 260px;
+      resize: vertical;
+      line-height: 1.55;
+    }
+
+    .form-hint {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .modal-footer {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      background: var(--bg-app);
+    }
+
+    /* ==========================================================================
+       TOAST NOTIFICATIONS
+       ========================================================================== */
+    .toast-container {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 200;
+      pointer-events: none;
+    }
+
+    .toast {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+      border-left: 4px solid var(--accent-primary);
+      padding: 10px 16px;
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-md);
+      font-size: 13px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      animation: toastIn 0.2s ease forwards;
+    }
+
+    .toast.error {
+      border-left-color: var(--danger);
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ==========================================================================
+       RESPONSIVE DESIGN
+       ========================================================================== */
+    .sidebar-overlay {
+      display: none;
+      position: fixed;
+      inset: 56px 0 0 0;
+      background: rgba(0, 0, 0, 0.5);
+      z-index: 14;
+    }
+
+    @media (max-width: 820px) {
+      .mobile-menu-btn {
+        display: inline-flex;
+      }
+
+      .brand-badge, .hide-mobile {
+        display: none;
+      }
+
+      .sidebar {
+        position: fixed;
+        top: 56px;
+        bottom: 0;
+        left: 0;
+        width: 300px;
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+        box-shadow: var(--shadow-lg);
+      }
+
+      .sidebar.open {
+        transform: translateX(0);
+      }
+
+      .sidebar-overlay.open {
+        display: block;
+      }
+
+      .form-row {
+        grid-template-columns: 1fr;
+      }
+
+      .editor-body {
+        padding: 12px;
+      }
+
+      .report-textarea {
+        padding: 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <!-- ==================== HEADER ==================== -->
+    <header class="app-header">
+      <div class="header-left">
+        <button id="mobileMenuBtn" class="mobile-menu-btn" title="Toggle Templates Sidebar" aria-label="Toggle Sidebar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div class="brand">
+          <div class="brand-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="15" x2="15" y2="15"/><line x1="12" y1="12" x2="12" y2="18"/></svg>
+          </div>
+          <span>RadTemp</span>
+          <span class="brand-badge">OFFLINE</span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="githubSyncBtn" class="btn btn-secondary" title="Sync templates with your private GitHub repository">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
+          <span class="hide-mobile">GitHub Sync</span>
+          <span id="githubSyncDot" class="sync-dot" aria-hidden="true"></span>
+        </button>
+        <input type="file" id="importFileInput" accept=".json,application/json" style="display:none">
+        <button id="importBtn" class="btn btn-ghost" title="Import Templates from JSON">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <span class="hide-mobile">Import</span>
+        </button>
+        <button id="exportBtn" class="btn btn-ghost" title="Export All Templates as JSON">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span class="hide-mobile">Export</span>
+        </button>
+        <button id="resetDefaultsBtn" class="btn btn-ghost" title="Reset to Default Starter Templates">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+          <span class="hide-mobile">Defaults</span>
+        </button>
+        <button id="themeToggleBtn" class="btn-icon" title="Toggle Light / Dark Mode" aria-label="Toggle Theme">
+          <!-- Icon injected by JS -->
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== WORKSPACE ==================== -->
+    <div class="workspace">
+      <div id="sidebarOverlay" class="sidebar-overlay"></div>
+
+      <!-- LEFT SIDEBAR -->
+      <aside id="sidebar" class="sidebar">
+        <div class="sidebar-controls">
+          <div class="search-wrapper">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="searchInput" class="search-input" placeholder="Search title, tags, or text..." autocomplete="off">
+            <span class="kbd-hint">/</span>
+          </div>
+
+          <div id="modalityFilters" class="filter-pills">
+            <button class="pill active" data-modality="All">All</button>
+            <button class="pill" data-modality="CT">CT</button>
+            <button class="pill" data-modality="MRI">MRI</button>
+            <button class="pill" data-modality="X-Ray">X-Ray</button>
+            <button class="pill" data-modality="Ultrasound">Ultrasound</button>
+            <button class="pill" data-modality="Other">Other</button>
+          </div>
+
+          <button id="newTemplateBtn" class="btn btn-primary" style="width: 100%;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            New Template
+          </button>
+        </div>
+
+        <div class="sidebar-header-row">
+          <span id="templateCount" class="sidebar-count">0 templates</span>
+        </div>
+
+        <div id="templateList" class="template-list">
+          <!-- Template cards rendered here -->
+        </div>
+      </aside>
+
+      <!-- RIGHT MAIN PANE -->
+      <main class="editor-pane">
+        <div id="editorContainer" style="display: flex; flex-direction: column; flex: 1; overflow: hidden;">
+          <!-- Template Header & Master Controls -->
+          <div class="editor-header">
+            <div class="editor-title-group">
+              <div class="editor-title-row">
+                <h1 id="activeTitle" class="editor-title">Select a Template</h1>
+                <span id="activeModality" class="modality-badge"></span>
+              </div>
+              <div id="activeTags" class="editor-tags"></div>
+            </div>
+
+            <div class="master-actions">
+              <button id="editMasterBtn" class="btn btn-secondary" title="Edit the saved master template">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                Edit Master
+              </button>
+              <button id="duplicateBtn" class="btn btn-secondary" title="Duplicate this template">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="hide-mobile">Duplicate</span>
+              </button>
+              <button id="deleteBtn" class="btn btn-danger-soft" title="Delete this template">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Drafting Toolbar -->
+          <div class="editor-toolbar">
+            <div class="toolbar-group">
+              <button id="nextFieldBtn" class="btn btn-accent-soft" title="Jump to next bracketed placeholder (Shortcut: F2, Shift+F2 for previous)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                Next Field [F2]
+              </button>
+              <span id="placeholderCounter" class="placeholder-counter">0 fields left</span>
+            </div>
+
+            <div class="toolbar-group">
+              <button id="resetDraftBtn" class="btn btn-secondary" title="Revert current patient draft back to saved master template">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                Reset Draft
+              </button>
+              <button id="copyReportBtn" class="btn btn-primary" title="Copy report text to clipboard">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
+                Copy Report
+              </button>
+            </div>
+          </div>
+
+          <!-- Live Report Textarea -->
+          <div class="editor-body">
+            <textarea id="reportEditor" class="report-textarea" spellcheck="true" placeholder="Select a template from the sidebar to begin drafting..."></textarea>
+          </div>
+
+          <!-- Status Footer -->
+          <div class="editor-footer">
+            <div class="status-pill">
+              <span id="draftStatusDot" class="status-dot"></span>
+              <span id="draftStatusText">Clean draft (matches master)</span>
+            </div>
+            <div id="wordCharCount">0 words · 0 chars</div>
+          </div>
+        </div>
+
+        <!-- Empty State (shown if all templates are deleted) -->
+        <div id="emptyState" class="empty-state" style="display: none;">
+          <svg style="width: 44px; height: 44px; opacity: 0.5;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          <h3>No Template Selected</h3>
+          <p>Create a new template or restore the default starter templates to begin.</p>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== CREATE / EDIT MASTER MODAL ==================== -->
+  <div id="templateModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modalTitle" class="modal-title">New Template</h2>
+        <button id="closeTemplateModalBtn" class="btn-icon" aria-label="Close modal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="templateForm">
+        <div class="modal-body">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="tplTitle" class="form-label">Template Title *</label>
+              <input type="text" id="tplTitle" class="form-control" required placeholder="e.g., CT Head (Non-Contrast)">
+            </div>
+            <div class="form-group">
+              <label for="tplModality" class="form-label">Modality *</label>
+              <select id="tplModality" class="form-control" required>
+                <option value="CT">CT</option>
+                <option value="MRI">MRI</option>
+                <option value="X-Ray">X-Ray</option>
+                <option value="Ultrasound">Ultrasound</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="tplTags" class="form-label">Body Part / Tags (comma-separated)</label>
+            <input type="text" id="tplTags" class="form-control" placeholder="e.g., Neuro, Brain, Stroke, Trauma">
+          </div>
+
+          <div class="form-group">
+            <label for="tplContent" class="form-label">Structured Report Body *</label>
+            <textarea id="tplContent" class="form-control" required placeholder="CLINICAL HISTORY: [indication]&#10;&#10;TECHNIQUE: ..."></textarea>
+            <span class="form-hint">Tip: Wrap fillable fields in square brackets like <code>[indication]</code> or <code>[none]</code> to jump between them with F2.</span>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" id="cancelTemplateModalBtn" class="btn btn-secondary">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Master Template</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== CONFIRMATION MODAL ==================== -->
+  <div id="confirmModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2 id="confirmTitle" class="modal-title">Confirm Action</h2>
+        <button id="closeConfirmModalBtn" class="btn-icon" aria-label="Close modal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p id="confirmMessage" style="color: var(--text-secondary); font-size: 13.5px;"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="cancelConfirmBtn" class="btn btn-secondary">Cancel</button>
+        <button type="button" id="proceedConfirmBtn" class="btn btn-danger">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== GITHUB PRIVATE REPO SYNC MODAL ==================== -->
+  <div id="githubSyncModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="githubSyncTitle">
+    <div class="modal" style="max-width: 540px;">
+      <div class="modal-header">
+        <h2 id="githubSyncTitle" class="modal-title" style="display: flex; align-items: center; gap: 8px;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-primary);"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
+          GitHub Private Repo Sync
+        </h2>
+        <button id="closeGithubModalBtn" class="btn-icon" aria-label="Close modal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div id="ghStatusBanner" class="sync-status-banner">
+          <span id="ghStatusText">Not synced yet. Enter your private repository details below.</span>
+        </div>
+
+        <div class="form-row" style="grid-template-columns: 1fr 1fr;">
+          <div class="form-group">
+            <label for="ghOwner" class="form-label">GitHub Username / Owner *</label>
+            <input type="text" id="ghOwner" class="form-control" placeholder="e.g., your-username" autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label for="ghRepo" class="form-label">Private Repository Name *</label>
+            <input type="text" id="ghRepo" class="form-control" placeholder="e.g., my-private-templates" autocomplete="off">
+          </div>
+        </div>
+
+        <div class="form-row" style="grid-template-columns: 1fr 140px;">
+          <div class="form-group">
+            <label for="ghPath" class="form-label">File Path</label>
+            <input type="text" id="ghPath" class="form-control" value="templates.json" placeholder="templates.json" autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label for="ghBranch" class="form-label">Branch</label>
+            <input type="text" id="ghBranch" class="form-control" value="main" placeholder="main" autocomplete="off">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="ghToken" class="form-label">Personal Access Token (Fine-Grained or Classic) *</label>
+          <div class="token-input-wrapper">
+            <input type="password" id="ghToken" class="form-control" placeholder="github_pat_... or ghp_..." autocomplete="new-password">
+            <button type="button" id="ghToggleTokenBtn" class="token-toggle-btn" title="Show/Hide Token" aria-label="Show or hide token">
+              <svg id="ghEyeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="sync-security-note">
+          <strong>Privacy Note:</strong> Your Personal Access Token and repository settings are stored <em>only</em> in this browser's <code>localStorage</code> and are sent directly to <code>api.github.com</code>.
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content: space-between; flex-wrap: wrap;">
+        <button type="button" id="ghClearBtn" class="btn btn-danger-soft">Clear Credentials</button>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button type="button" id="ghPullBtn" class="btn btn-secondary">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Pull (Load from GitHub)
+          </button>
+          <button type="button" id="ghPushBtn" class="btn btn-primary">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            Push (Save to GitHub)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST CONTAINER ==================== -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ==========================================================================
+         STORAGE KEYS & DEFAULT STARTER TEMPLATES
+         ========================================================================== */
+      const STORAGE_KEY_TEMPLATES = 'radtemp_templates_v1';
+      const STORAGE_KEY_THEME = 'radtemp_theme_v1';
+      const STORAGE_KEY_GITHUB = 'radtemp_github_sync_v1';
+
+      const DEFAULT_TEMPLATES = [
+        {
+          id: 'tpl-ct-head-nc',
+          title: 'CT Head (Non-Contrast)',
+          modality: 'CT',
+          tags: 'Neuro, Brain, Stroke, Trauma, Head',
+          content: `EXAM: CT HEAD WITHOUT CONTRAST
+
+CLINICAL HISTORY: [indication / symptoms]
+
+TECHNIQUE: Non-contrast axial CT images of the head were acquired from the skull base to the vertex with coronal and sagittal reformations.
+
+COMPARISON: [none / prior study date]
+
+FINDINGS:
+- Brain Parenchyma: No acute intracranial hemorrhage, mass effect, midline shift, or large-territory acute infarction. Gray-white matter differentiation is preserved. [no/mild chronic microvascular ischemic changes].
+- Ventricles & Cisterns: Ventricles and sulci are normal in size and configuration for patient age. Basal cisterns are patent.
+- Extra-axial Spaces: No subdural or epidural hematoma or extra-axial fluid collection.
+- Calvarium & Skull Base: No acute fracture or destructive osseous lesion.
+- Paranasal Sinuses & Mastoids: Visualized paranasal sinuses and mastoid air cells are [clear / trace mucosal thickening].
+- Orbits & Soft Tissues: Unremarkable.
+
+IMPRESSION:
+1. [No acute intracranial abnormality.]`
+        },
+        {
+          id: 'tpl-ct-cap-c',
+          title: 'CT Chest / Abdomen / Pelvis (Contrast)',
+          modality: 'CT',
+          tags: 'Body, Chest, Abdomen, Pelvis, Oncology, Trauma',
+          content: `EXAM: CT CHEST, ABDOMEN, AND PELVIS WITH IV CONTRAST
+
+CLINICAL HISTORY: [indication / staging / pain]
+
+TECHNIQUE: Helical CT of the chest, abdomen, and pelvis was performed following intravenous administration of [volume] mL of [contrast agent]. Multiplanar reformations were reviewed.
+
+COMPARISON: [none / prior study date]
+
+FINDINGS:
+CHEST:
+- Lungs & Airways: Lungs are clear without focal consolidation, suspicious pulmonary nodule, or mass. Central airways are patent.
+- Pleura: No pleural effusion or pneumothorax.
+- Heart & Mediastinum: Heart size is normal without pericardial effusion. Thoracic aorta is normal in caliber. No mediastinal or hilar lymphadenopathy.
+
+ABDOMEN & PELVIS:
+- Liver & Biliary: Liver is normal in size and attenuation without focal lesion. No intrahepatic or extrahepatic biliary ductal dilatation.
+- Gallbladder: Normal without gallstones or wall thickening.
+- Pancreas, Spleen & Adrenals: Unremarkable.
+- Kidneys & Ureters: Symmetric nephrograms without hydronephrosis, nephrolithiasis, or suspicious renal mass.
+- Bowel & Peritoneum: Normal caliber bowel loops without wall thickening or obstruction. Appendix is [normal / surgically absent]. No free air or free fluid.
+- Pelvis: Urinary bladder is unremarkable. [Prostate / Uterus and adnexa] unremarkable. No pelvic lymphadenopathy.
+- Musculoskeletal: No acute fracture or suspicious lytic/blastic osseous lesion.
+
+IMPRESSION:
+1. [No acute cardiopulmonary, abdominal, or pelvic abnormality.]`
+        },
+        {
+          id: 'tpl-mri-lspine-nc',
+          title: 'MRI Lumbar Spine (Non-Contrast)',
+          modality: 'MRI',
+          tags: 'Neuro, Spine, Back Pain, Radiculopathy, MSK',
+          content: `EXAM: MRI LUMBAR SPINE WITHOUT CONTRAST
+
+CLINICAL HISTORY: [low back pain / radiculopathy / numbness]
+
+TECHNIQUE: Multiplanar, multisequence non-contrast MRI of the lumbar spine was performed.
+
+COMPARISON: [none / prior study date]
+
+FINDINGS:
+- Alignment & Vertebral Bodies: Normal lumbar lordosis without spondylolisthesis. Vertebral body heights and bone marrow signal are normal.
+- Conus Medullaris & Cauda Equina: Conus terminates normally at [L1] with normal signal. Cauda equina nerve roots are unremarkable.
+- Paraspinal Soft Tissues: Unremarkable.
+
+LEVEL-BY-LEVEL ANALYSIS:
+- T12-L1: No significant disc bulge, spinal canal stenosis, or neural foraminal narrowing.
+- L1-L2: No significant disc bulge, spinal canal stenosis, or neural foraminal narrowing.
+- L2-L3: No significant disc bulge, spinal canal stenosis, or neural foraminal narrowing.
+- L3-L4: [No significant disc bulge / mild disc bulge], [no] spinal canal stenosis, [no] neural foraminal narrowing.
+- L4-L5: [No significant disc bulge / disc bulge / protrusion], [no/mild/moderate] spinal canal stenosis, [no/mild/moderate] bilateral neural foraminal narrowing.
+- L5-S1: [No significant disc bulge / disc bulge / protrusion], [no/mild/moderate] spinal canal stenosis, [no/mild/moderate] bilateral neural foraminal narrowing.
+
+IMPRESSION:
+1. [No significant lumbar spinal canal stenosis or neural foraminal narrowing.]`
+        },
+        {
+          id: 'tpl-cxr-palat',
+          title: 'Chest X-Ray (PA & Lateral)',
+          modality: 'X-Ray',
+          tags: 'Chest, Thoracic, Cough, Dyspnea, Pneumonia',
+          content: `EXAM: CHEST RADIOGRAPH (PA AND LATERAL)
+
+CLINICAL HISTORY: [cough / shortness of breath / chest pain / pre-op]
+
+TECHNIQUE: Frontal (PA) and lateral views of the chest were obtained.
+
+COMPARISON: [none / prior study date]
+
+FINDINGS:
+- Lungs: Lungs are well-expanded and clear. No focal consolidation, pulmonary edema, or suspicious nodule.
+- Pleura: No pleural effusion or pneumothorax.
+- Cardiomediastinal Silhouette: Heart size and mediastinal contours are within normal limits.
+- Bones & Soft Tissues: Visualized osseous structures and soft tissues are unremarkable without acute fracture.
+
+IMPRESSION:
+1. [No acute cardiopulmonary process.]`
+        },
+        {
+          id: 'tpl-us-abd-comp',
+          title: 'Ultrasound Abdomen (Complete)',
+          modality: 'Ultrasound',
+          tags: 'Body, Abdomen, RUQ Pain, Liver, Gallbladder, Kidneys',
+          content: `EXAM: ULTRASOUND ABDOMEN COMPLETE
+
+CLINICAL HISTORY: [RUQ pain / elevated LFTs / abdominal pain]
+
+TECHNIQUE: Real-time grayscale and color Doppler sonographic evaluation of the abdomen was performed.
+
+COMPARISON: [none / prior study date]
+
+FINDINGS:
+- Liver: Normal size measuring [length] cm in the midclavicular line. Homogeneous echotexture without focal mass. Main portal vein is patent with hepatopetal flow.
+- Biliary Tree: Common bile duct measures [diameter] mm (normal). No intrahepatic biliary ductal dilatation.
+- Gallbladder: Normal distension without gallstones, wall thickening, or pericholecystic fluid. Sonographic Murphy sign is [negative / positive].
+- Pancreas: Visualized portions of the pancreatic head and body are unremarkable.
+- Spleen: Normal size measuring [length] cm and homogeneous echotexture.
+- Kidneys: Right kidney measures [length] cm; left kidney measures [length] cm. Normal cortical echogenicity without hydronephrosis, calculus, or mass.
+- Aorta & IVC: Visualized abdominal aorta is normal in caliber.
+- Free Fluid: No ascites.
+
+IMPRESSION:
+1. [Normal complete abdominal ultrasound.]`
+        }
+      ];
+
+      /* ==========================================================================
+         APPLICATION STATE
+         ========================================================================== */
+      let state = {
+        templates: [],
+        selectedId: null,
+        activeModality: 'All',
+        searchQuery: '',
+        editingMasterId: null, // null = creating new, string = editing existing
+        confirmCallback: null
+      };
+
+      /* ==========================================================================
+         DOM REFERENCES
+         ========================================================================== */
+      const els = {
+        // Header & Theme
+        mobileMenuBtn: document.getElementById('mobileMenuBtn'),
+        sidebar: document.getElementById('sidebar'),
+        sidebarOverlay: document.getElementById('sidebarOverlay'),
+        githubSyncBtn: document.getElementById('githubSyncBtn'),
+        githubSyncDot: document.getElementById('githubSyncDot'),
+        importFileInput: document.getElementById('importFileInput'),
+        importBtn: document.getElementById('importBtn'),
+        exportBtn: document.getElementById('exportBtn'),
+        resetDefaultsBtn: document.getElementById('resetDefaultsBtn'),
+        themeToggleBtn: document.getElementById('themeToggleBtn'),
+
+        // Sidebar
+        searchInput: document.getElementById('searchInput'),
+        modalityFilters: document.getElementById('modalityFilters'),
+        newTemplateBtn: document.getElementById('newTemplateBtn'),
+        templateCount: document.getElementById('templateCount'),
+        templateList: document.getElementById('templateList'),
+
+        // Editor Pane
+        editorContainer: document.getElementById('editorContainer'),
+        emptyState: document.getElementById('emptyState'),
+        activeTitle: document.getElementById('activeTitle'),
+        activeModality: document.getElementById('activeModality'),
+        activeTags: document.getElementById('activeTags'),
+        editMasterBtn: document.getElementById('editMasterBtn'),
+        duplicateBtn: document.getElementById('duplicateBtn'),
+        deleteBtn: document.getElementById('deleteBtn'),
+        nextFieldBtn: document.getElementById('nextFieldBtn'),
+        placeholderCounter: document.getElementById('placeholderCounter'),
+        resetDraftBtn: document.getElementById('resetDraftBtn'),
+        copyReportBtn: document.getElementById('copyReportBtn'),
+        reportEditor: document.getElementById('reportEditor'),
+        draftStatusDot: document.getElementById('draftStatusDot'),
+        draftStatusText: document.getElementById('draftStatusText'),
+        wordCharCount: document.getElementById('wordCharCount'),
+
+        // Template Modal
+        templateModal: document.getElementById('templateModal'),
+        modalTitle: document.getElementById('modalTitle'),
+        closeTemplateModalBtn: document.getElementById('closeTemplateModalBtn'),
+        cancelTemplateModalBtn: document.getElementById('cancelTemplateModalBtn'),
+        templateForm: document.getElementById('templateForm'),
+        tplTitle: document.getElementById('tplTitle'),
+        tplModality: document.getElementById('tplModality'),
+        tplTags: document.getElementById('tplTags'),
+        tplContent: document.getElementById('tplContent'),
+
+        // Confirm Modal
+        confirmModal: document.getElementById('confirmModal'),
+        confirmTitle: document.getElementById('confirmTitle'),
+        confirmMessage: document.getElementById('confirmMessage'),
+        closeConfirmModalBtn: document.getElementById('closeConfirmModalBtn'),
+        cancelConfirmBtn: document.getElementById('cancelConfirmBtn'),
+        proceedConfirmBtn: document.getElementById('proceedConfirmBtn'),
+
+        // GitHub Sync Modal
+        githubSyncModal: document.getElementById('githubSyncModal'),
+        closeGithubModalBtn: document.getElementById('closeGithubModalBtn'),
+        ghStatusBanner: document.getElementById('ghStatusBanner'),
+        ghStatusText: document.getElementById('ghStatusText'),
+        ghOwner: document.getElementById('ghOwner'),
+        ghRepo: document.getElementById('ghRepo'),
+        ghPath: document.getElementById('ghPath'),
+        ghBranch: document.getElementById('ghBranch'),
+        ghToken: document.getElementById('ghToken'),
+        ghToggleTokenBtn: document.getElementById('ghToggleTokenBtn'),
+        ghEyeIcon: document.getElementById('ghEyeIcon'),
+        ghClearBtn: document.getElementById('ghClearBtn'),
+        ghPullBtn: document.getElementById('ghPullBtn'),
+        ghPushBtn: document.getElementById('ghPushBtn'),
+
+        // Toast
+        toastContainer: document.getElementById('toastContainer')
+      };
+
+      /* ==========================================================================
+         PERSISTENCE & THEME
+         ========================================================================== */
+      function loadTemplates() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY_TEMPLATES);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              return parsed;
+            }
+          }
+        } catch (err) {
+          console.error('Failed to load templates from localStorage:', err);
+        }
+        // First load or empty/corrupted: seed defaults
+        const defaultsCopy = JSON.parse(JSON.stringify(DEFAULT_TEMPLATES));
+        saveTemplates(defaultsCopy);
+        return defaultsCopy;
+      }
+
+      function saveTemplates(templates) {
+        try {
+          localStorage.setItem(STORAGE_KEY_TEMPLATES, JSON.stringify(templates));
+        } catch (err) {
+          console.error('Failed to save templates:', err);
+          showToast('Storage quota exceeded or unavailable.', true);
+        }
+      }
+
+      function initTheme() {
+        const saved = localStorage.getItem(STORAGE_KEY_THEME) || 'dark';
+        applyTheme(saved);
+      }
+
+      function applyTheme(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        localStorage.setItem(STORAGE_KEY_THEME, theme);
+        els.themeToggleBtn.innerHTML = theme === 'dark'
+          ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>'
+          : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+      }
+
+      /* ==========================================================================
+         UTILITIES
+         ========================================================================== */
+      function generateId() {
+        return 'tpl-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function showToast(message, isError = false) {
+        const toast = document.createElement('div');
+        toast.className = 'toast' + (isError ? ' error' : '');
+        toast.textContent = message;
+        els.toastContainer.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(8px)';
+          toast.style.transition = 'opacity 0.2s ease, transform 0.2s ease';
+          setTimeout(() => toast.remove(), 220);
+        }, 2600);
+      }
+
+      function getSelectedTemplate() {
+        return state.templates.find(t => t.id === state.selectedId) || null;
+      }
+
+      /* ==========================================================================
+         RENDERING
+         ========================================================================== */
+      function getFilteredTemplates() {
+        const q = state.searchQuery.trim().toLowerCase();
+        return state.templates.filter(t => {
+          const matchesMod = state.activeModality === 'All' || t.modality === state.activeModality;
+          if (!matchesMod) return false;
+          if (!q) return true;
+          return (
+            t.title.toLowerCase().includes(q) ||
+            (t.tags && t.tags.toLowerCase().includes(q)) ||
+            t.content.toLowerCase().includes(q)
+          );
+        });
+      }
+
+      function renderSidebar() {
+        const filtered = getFilteredTemplates();
+        els.templateCount.textContent = `${filtered.length} template${filtered.length === 1 ? '' : 's'}`;
+
+        if (filtered.length === 0) {
+          els.templateList.innerHTML = `<div class="empty-list">No templates match your filter.</div>`;
+          return;
+        }
+
+        els.templateList.innerHTML = filtered.map(t => `
+          <button class="template-card ${t.id === state.selectedId ? 'active' : ''}" data-id="${escapeHtml(t.id)}">
+            <div class="template-card-top">
+              <span class="template-card-title">${escapeHtml(t.title)}</span>
+              <span class="modality-badge" data-mod="${escapeHtml(t.modality)}">${escapeHtml(t.modality)}</span>
+            </div>
+            ${t.tags ? `<div class="template-card-tags">${escapeHtml(t.tags)}</div>` : ''}
+          </button>
+        `).join('');
+      }
+
+      function selectTemplate(id, closeMobileDrawer = true) {
+        state.selectedId = id;
+        const tpl = getSelectedTemplate();
+
+        if (!tpl) {
+          els.editorContainer.style.display = 'none';
+          els.emptyState.style.display = 'flex';
+          renderSidebar();
+          return;
+        }
+
+        els.editorContainer.style.display = 'flex';
+        els.emptyState.style.display = 'none';
+
+        els.activeTitle.textContent = tpl.title;
+        els.activeModality.textContent = tpl.modality;
+        els.activeModality.setAttribute('data-mod', tpl.modality);
+        els.activeTags.textContent = tpl.tags || 'No tags';
+        els.reportEditor.value = tpl.content;
+
+        updateEditorMetrics();
+        renderSidebar();
+
+        if (closeMobileDrawer) {
+          closeMobileSidebar();
+        }
+      }
+
+      function updateEditorMetrics() {
+        const text = els.reportEditor.value;
+        const tpl = getSelectedTemplate();
+
+        // Word & char count
+        const trimmed = text.trim();
+        const words = trimmed ? trimmed.split(/\s+/).length : 0;
+        const chars = text.length;
+        els.wordCharCount.textContent = `${words} words · ${chars} chars`;
+
+        // Placeholder count
+        const matches = text.match(/\[[^\]]+\]/g);
+        const count = matches ? matches.length : 0;
+        if (count === 0) {
+          els.placeholderCounter.textContent = 'All fields filled';
+          els.placeholderCounter.classList.add('done');
+        } else {
+          els.placeholderCounter.textContent = `${count} field${count === 1 ? '' : 's'} left`;
+          els.placeholderCounter.classList.remove('done');
+        }
+
+        // Draft modified status
+        const isModified = tpl && text !== tpl.content;
+        if (isModified) {
+          els.draftStatusDot.classList.add('modified');
+          els.draftStatusText.textContent = 'Working draft (unsaved patient edits — master unchanged)';
+        } else {
+          els.draftStatusDot.classList.remove('modified');
+          els.draftStatusText.textContent = 'Clean draft (matches master)';
+        }
+      }
+
+      /* ==========================================================================
+         DICTATION-STYLE PLACEHOLDER NAVIGATION (F2 / Shift+F2)
+         ========================================================================== */
+      function selectNextPlaceholder(reverse = false) {
+        const ta = els.reportEditor;
+        const text = ta.value;
+        const regex = /\[[^\]]+\]/g;
+        const matches = [];
+        let m;
+
+        while ((m = regex.exec(text)) !== null) {
+          matches.push({ start: m.index, end: m.index + m[0].length });
+        }
+
+        if (matches.length === 0) {
+          showToast('No bracketed [placeholders] remaining in this report.');
+          return;
+        }
+
+        let target = null;
+        if (!reverse) {
+          const cursor = ta.selectionEnd;
+          target = matches.find(item => item.start >= cursor) || matches[0];
+        } else {
+          const cursor = ta.selectionStart;
+          for (let i = matches.length - 1; i >= 0; i--) {
+            if (matches[i].end <= cursor) {
+              target = matches[i];
+              break;
+            }
+          }
+          if (!target) target = matches[matches.length - 1];
+        }
+
+        ta.focus();
+        ta.setSelectionRange(target.start, target.end);
+
+        // Scroll textarea smoothly to bring selection into view
+        const linesBefore = text.slice(0, target.start).split('\n').length - 1;
+        const lineHeight = 23;
+        const targetScroll = Math.max(0, linesBefore * lineHeight - ta.clientHeight / 3);
+        ta.scrollTop = targetScroll;
+      }
+
+      /* ==========================================================================
+         CLIPBOARD COPY (Offline & iFrame Safe)
+         ========================================================================== */
+      function copyReportToClipboard() {
+        const text = els.reportEditor.value;
+        if (!text.trim()) {
+          showToast('Report is empty.', true);
+          return;
+        }
+
+        const fallbackCopy = () => {
+          const temp = document.createElement('textarea');
+          temp.value = text;
+          temp.style.position = 'fixed';
+          temp.style.opacity = '0';
+          document.body.appendChild(temp);
+          temp.select();
+          try {
+            document.execCommand('copy');
+            showToast('Report copied to clipboard.');
+          } catch (err) {
+            showToast('Failed to copy report.', true);
+          }
+          document.body.removeChild(temp);
+        };
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text)
+            .then(() => showToast('Report copied to clipboard.'))
+            .catch(fallbackCopy);
+        } else {
+          fallbackCopy();
+        }
+      }
+
+      /* ==========================================================================
+         MODALS (CREATE / EDIT MASTER & CONFIRMATION)
+         ========================================================================== */
+      function openTemplateModal(editId = null) {
+        state.editingMasterId = editId;
+        if (editId) {
+          const tpl = state.templates.find(t => t.id === editId);
+          if (!tpl) return;
+          els.modalTitle.textContent = 'Edit Master Template';
+          els.tplTitle.value = tpl.title;
+          els.tplModality.value = tpl.modality;
+          els.tplTags.value = tpl.tags || '';
+          els.tplContent.value = tpl.content;
+        } else {
+          els.modalTitle.textContent = 'New Master Template';
+          els.tplTitle.value = '';
+          els.tplModality.value = state.activeModality !== 'All' ? state.activeModality : 'CT';
+          els.tplTags.value = '';
+          els.tplContent.value = `EXAM: [EXAM NAME]\n\nCLINICAL HISTORY: [indication]\n\nTECHNIQUE: [technique]\n\nCOMPARISON: [none]\n\nFINDINGS:\n- [finding]\n\nIMPRESSION:\n1. [impression]`;
+        }
+        els.templateModal.classList.add('open');
+        els.tplTitle.focus();
+      }
+
+      function closeTemplateModal() {
+        els.templateModal.classList.remove('open');
+        state.editingMasterId = null;
+      }
+
+      function openConfirmModal(title, message, onConfirm, confirmBtnText = 'Confirm') {
+        els.confirmTitle.textContent = title;
+        els.confirmMessage.textContent = message;
+        els.proceedConfirmBtn.textContent = confirmBtnText;
+        state.confirmCallback = onConfirm;
+        els.confirmModal.classList.add('open');
+      }
+
+      function closeConfirmModal() {
+        els.confirmModal.classList.remove('open');
+        state.confirmCallback = null;
+      }
+
+      /* ==========================================================================
+         TEMPLATE CRUD ACTIONS
+         ========================================================================== */
+      function handleTemplateFormSubmit(e) {
+        e.preventDefault();
+        const title = els.tplTitle.value.trim();
+        const modality = els.tplModality.value;
+        const tags = els.tplTags.value.trim();
+        const content = els.tplContent.value;
+
+        if (!title || !content.trim()) {
+          showToast('Title and report body are required.', true);
+          return;
+        }
+
+        if (state.editingMasterId) {
+          const idx = state.templates.findIndex(t => t.id === state.editingMasterId);
+          if (idx !== -1) {
+            state.templates[idx] = { ...state.templates[idx], title, modality, tags, content };
+            saveTemplates(state.templates);
+            selectTemplate(state.editingMasterId, false);
+            showToast('Master template updated.');
+          }
+        } else {
+          const newTpl = {
+            id: generateId(),
+            title,
+            modality,
+            tags,
+            content
+          };
+          state.templates.unshift(newTpl);
+          saveTemplates(state.templates);
+          // Reset modality filter if it would hide the new template
+          if (state.activeModality !== 'All' && state.activeModality !== modality) {
+            setActiveModality('All');
+          }
+          selectTemplate(newTpl.id, false);
+          showToast('New template created.');
+        }
+
+        closeTemplateModal();
+      }
+
+      function duplicateCurrentTemplate() {
+        const tpl = getSelectedTemplate();
+        if (!tpl) return;
+        const copy = {
+          ...tpl,
+          id: generateId(),
+          title: `${tpl.title} (Copy)`
+        };
+        const idx = state.templates.findIndex(t => t.id === tpl.id);
+        state.templates.splice(idx + 1, 0, copy);
+        saveTemplates(state.templates);
+        selectTemplate(copy.id, false);
+        showToast('Template duplicated.');
+      }
+
+      function deleteCurrentTemplate() {
+        const tpl = getSelectedTemplate();
+        if (!tpl) return;
+        openConfirmModal(
+          'Delete Template',
+          `Are you sure you want to permanently delete "${tpl.title}"? This cannot be undone.`,
+          () => {
+            state.templates = state.templates.filter(t => t.id !== tpl.id);
+            saveTemplates(state.templates);
+            const next = state.templates[0] ? state.templates[0].id : null;
+            selectTemplate(next, false);
+            showToast('Template deleted.');
+          },
+          'Delete'
+        );
+      }
+
+      /* ==========================================================================
+         JSON EXPORT / IMPORT / RESET DEFAULTS
+         ========================================================================== */
+      function exportTemplatesJSON() {
+        const dateStr = new Date().toISOString().slice(0, 10);
+        const payload = JSON.stringify(state.templates, null, 2);
+        const blob = new Blob([payload], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `radiology-templates-${dateStr}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast(`Exported ${state.templates.length} templates.`);
+      }
+
+      function handleImportJSON(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function (evt) {
+          try {
+            const parsed = JSON.parse(evt.target.result);
+            if (!Array.isArray(parsed)) {
+              throw new Error('JSON must be an array of templates.');
+            }
+            const valid = parsed.filter(item =>
+              item && typeof item.title === 'string' && typeof item.content === 'string'
+            ).map(item => ({
+              id: item.id || generateId(),
+              title: item.title.trim(),
+              modality: ['CT', 'MRI', 'X-Ray', 'Ultrasound', 'Other'].includes(item.modality) ? item.modality : 'Other',
+              tags: typeof item.tags === 'string' ? item.tags : '',
+              content: item.content
+            }));
+
+            if (valid.length === 0) {
+              showToast('No valid templates found in JSON file.', true);
+              return;
+            }
+
+            // Merge by ID (update existing or append new)
+            const existingMap = new Map(state.templates.map(t => [t.id, t]));
+            valid.forEach(item => existingMap.set(item.id, item));
+            state.templates = Array.from(existingMap.values());
+            saveTemplates(state.templates);
+            selectTemplate(valid[0].id, false);
+            showToast(`Imported ${valid.length} template(s).`);
+          } catch (err) {
+            showToast('Invalid JSON file format.', true);
+          } finally {
+            els.importFileInput.value = '';
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      function resetToDefaults() {
+        openConfirmModal(
+          'Reset to Default Templates',
+          'This will replace your current template library with the 5 default starter templates. Export a JSON backup first if you want to keep your custom templates.',
+          () => {
+            state.templates = JSON.parse(JSON.stringify(DEFAULT_TEMPLATES));
+            saveTemplates(state.templates);
+            setActiveModality('All');
+            els.searchInput.value = '';
+            state.searchQuery = '';
+            selectTemplate(state.templates[0].id, false);
+            showToast('Restored default starter templates.');
+          },
+          'Reset Defaults'
+        );
+      }
+
+      /* ==========================================================================
+         GITHUB PRIVATE REPO SYNC (REST API + UTF-8 Safe Base64)
+         ========================================================================== */
+      function loadGithubConfig() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY_GITHUB);
+          if (raw) {
+            return JSON.parse(raw);
+          }
+        } catch (err) {
+          console.error('Failed to load GitHub config:', err);
+        }
+        return { owner: '', repo: '', path: 'templates.json', branch: 'main', token: '', sha: '', lastSync: '' };
+      }
+
+      function saveGithubConfig(cfg) {
+        try {
+          localStorage.setItem(STORAGE_KEY_GITHUB, JSON.stringify(cfg));
+        } catch (err) {
+          console.error('Failed to save GitHub config:', err);
+        }
+        updateGithubSyncDot();
+      }
+
+      function updateGithubSyncDot() {
+        const cfg = loadGithubConfig();
+        const isConfigured = Boolean(cfg.owner && cfg.repo && cfg.token);
+        els.githubSyncDot.classList.toggle('configured', isConfigured);
+      }
+
+      function setGithubStatus(message, type = 'idle') {
+        els.ghStatusBanner.className = 'sync-status-banner' + (type !== 'idle' ? ` ${type}` : '');
+        els.ghStatusText.textContent = message;
+      }
+
+      function utf8ToBase64(str) {
+        const bytes = new TextEncoder().encode(str);
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) {
+          binary += String.fromCharCode(bytes[i]);
+        }
+        return btoa(binary);
+      }
+
+      function base64ToUtf8(b64) {
+        const clean = b64.replace(/\s+/g, '');
+        const binary = atob(clean);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        return new TextDecoder().decode(bytes);
+      }
+
+      function getGithubFormConfig() {
+        const existing = loadGithubConfig();
+        const cfg = {
+          owner: els.ghOwner.value.trim(),
+          repo: els.ghRepo.value.trim(),
+          path: (els.ghPath.value.trim() || 'templates.json').replace(/^\/+/, ''),
+          branch: els.ghBranch.value.trim() || 'main',
+          token: els.ghToken.value.trim(),
+          sha: existing.sha || '',
+          lastSync: existing.lastSync || ''
+        };
+        if (!cfg.owner || !cfg.repo || !cfg.token) {
+          setGithubStatus('Please fill in Owner, Repository Name, and Personal Access Token.', 'error');
+          return null;
+        }
+        saveGithubConfig(cfg);
+        return cfg;
+      }
+
+      function encodeRepoPath(path) {
+        return path.split('/').map(encodeURIComponent).join('/');
+      }
+
+      function formatGithubError(status, detail) {
+        if (status === 401) return '401 Bad Credentials — Check that your Personal Access Token is valid and not expired.';
+        if (status === 403) return '403 Forbidden — Ensure your token has Contents Read & Write permission for this repo.';
+        if (status === 404) return '404 Not Found — Check the owner, repository name, branch, or file path.';
+        if (status === 409) return '409 Conflict — File changed remotely. Try Pulling first, then Push again.';
+        return `GitHub API Error (${status}): ${detail || 'Request failed.'}`;
+      }
+
+      function setSyncButtonsDisabled(disabled) {
+        els.ghPullBtn.disabled = disabled;
+        els.ghPushBtn.disabled = disabled;
+        els.ghClearBtn.disabled = disabled;
+      }
+
+      async function pullFromGithub() {
+        const cfg = getGithubFormConfig();
+        if (!cfg) return;
+
+        setSyncButtonsDisabled(true);
+        setGithubStatus('Pulling templates from GitHub...', 'loading');
+
+        try {
+          const url = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${encodeRepoPath(cfg.path)}?ref=${encodeURIComponent(cfg.branch)}`;
+          const res = await fetch(url, {
+            method: 'GET',
+            headers: {
+              'Authorization': `Bearer ${cfg.token}`,
+              'Accept': 'application/vnd.github+json'
+            }
+          });
+
+          if (!res.ok) {
+            let detail = '';
+            try { const errData = await res.json(); detail = errData.message || ''; } catch (_) {}
+            setGithubStatus(formatGithubError(res.status, detail), 'error');
+            return;
+          }
+
+          const data = await res.json();
+          if (!data || typeof data.content !== 'string') {
+            setGithubStatus('File found, but content could not be read.', 'error');
+            return;
+          }
+
+          const decoded = base64ToUtf8(data.content);
+          const parsed = JSON.parse(decoded);
+          if (!Array.isArray(parsed)) {
+            setGithubStatus('Invalid JSON format: file must contain an array of templates.', 'error');
+            return;
+          }
+
+          const valid = parsed.filter(item =>
+            item && typeof item.title === 'string' && typeof item.content === 'string'
+          ).map(item => ({
+            id: item.id || generateId(),
+            title: item.title.trim(),
+            modality: ['CT', 'MRI', 'X-Ray', 'Ultrasound', 'Other'].includes(item.modality) ? item.modality : 'Other',
+            tags: typeof item.tags === 'string' ? item.tags : '',
+            content: item.content
+          }));
+
+          state.templates = valid;
+          saveTemplates(state.templates);
+          if (state.templates.length > 0) {
+            selectTemplate(state.templates[0].id, false);
+          } else {
+            selectTemplate(null, false);
+          }
+
+          const timestamp = new Date().toLocaleString();
+          cfg.sha = data.sha || '';
+          cfg.lastSync = timestamp;
+          saveGithubConfig(cfg);
+
+          setGithubStatus(`Pulled ${valid.length} template(s) successfully. Last sync: ${timestamp}`, 'success');
+          showToast(`Pulled ${valid.length} template(s) from GitHub.`);
+        } catch (err) {
+          console.error('GitHub Pull failed:', err);
+          setGithubStatus(`Pull failed: ${err.message || 'Network or JSON error.'}`, 'error');
+        } finally {
+          setSyncButtonsDisabled(false);
+        }
+      }
+
+      async function pushToGithub() {
+        const cfg = getGithubFormConfig();
+        if (!cfg) return;
+
+        setSyncButtonsDisabled(true);
+        setGithubStatus('Saving templates to GitHub...', 'loading');
+
+        try {
+          const baseUrl = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${encodeRepoPath(cfg.path)}`;
+
+          // Fetch latest SHA if missing (or to verify whether the file already exists)
+          let sha = cfg.sha || '';
+          if (!sha) {
+            const getRes = await fetch(`${baseUrl}?ref=${encodeURIComponent(cfg.branch)}`, {
+              method: 'GET',
+              headers: {
+                'Authorization': `Bearer ${cfg.token}`,
+                'Accept': 'application/vnd.github+json'
+              }
+            });
+            if (getRes.ok) {
+              const existingFile = await getRes.json();
+              sha = existingFile.sha || '';
+            } else if (getRes.status !== 404) {
+              let detail = '';
+              try { const errData = await getRes.json(); detail = errData.message || ''; } catch (_) {}
+              setGithubStatus(formatGithubError(getRes.status, detail), 'error');
+              return;
+            }
+          }
+
+          const jsonPayload = JSON.stringify(state.templates, null, 2);
+          const body = {
+            message: `Update radiology templates (${new Date().toISOString().slice(0, 10)})`,
+            content: utf8ToBase64(jsonPayload),
+            branch: cfg.branch
+          };
+          if (sha) {
+            body.sha = sha;
+          }
+
+          const putRes = await fetch(baseUrl, {
+            method: 'PUT',
+            headers: {
+              'Authorization': `Bearer ${cfg.token}`,
+              'Accept': 'application/vnd.github+json',
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(body)
+          });
+
+          if (!putRes.ok) {
+            let detail = '';
+            try { const errData = await putRes.json(); detail = errData.message || ''; } catch (_) {}
+            // Clear stale SHA on 409 so a retry can re-fetch
+            if (putRes.status === 409) {
+              cfg.sha = '';
+              saveGithubConfig(cfg);
+            }
+            setGithubStatus(formatGithubError(putRes.status, detail), 'error');
+            return;
+          }
+
+          const putData = await putRes.json();
+          const timestamp = new Date().toLocaleString();
+          cfg.sha = (putData.content && putData.content.sha) ? putData.content.sha : '';
+          cfg.lastSync = timestamp;
+          saveGithubConfig(cfg);
+
+          setGithubStatus(`Pushed ${state.templates.length} template(s) successfully. Last sync: ${timestamp}`, 'success');
+          showToast(`Saved ${state.templates.length} template(s) to GitHub.`);
+        } catch (err) {
+          console.error('GitHub Push failed:', err);
+          setGithubStatus(`Push failed: ${err.message || 'Network error.'}`, 'error');
+        } finally {
+          setSyncButtonsDisabled(false);
+        }
+      }
+
+      function openGithubModal() {
+        const cfg = loadGithubConfig();
+        els.ghOwner.value = cfg.owner || '';
+        els.ghRepo.value = cfg.repo || '';
+        els.ghPath.value = cfg.path || 'templates.json';
+        els.ghBranch.value = cfg.branch || 'main';
+        els.ghToken.value = cfg.token || '';
+        els.ghToken.type = 'password';
+
+        if (cfg.lastSync) {
+          setGithubStatus(`Last sync: ${cfg.lastSync}`, 'success');
+        } else if (cfg.owner && cfg.repo && cfg.token) {
+          setGithubStatus('Ready to Pull or Push templates.', 'idle');
+        } else {
+          setGithubStatus('Not synced yet. Enter your private repository details below.', 'idle');
+        }
+        els.githubSyncModal.classList.add('open');
+      }
+
+      function closeGithubModal() {
+        els.githubSyncModal.classList.remove('open');
+      }
+
+      function clearGithubCredentials() {
+        localStorage.removeItem(STORAGE_KEY_GITHUB);
+        els.ghOwner.value = '';
+        els.ghRepo.value = '';
+        els.ghPath.value = 'templates.json';
+        els.ghBranch.value = 'main';
+        els.ghToken.value = '';
+        updateGithubSyncDot();
+        setGithubStatus('GitHub credentials cleared from this browser.', 'idle');
+        showToast('GitHub credentials cleared.');
+      }
+
+      /* ==========================================================================
+         MOBILE SIDEBAR HELPERS
+         ========================================================================== */
+      function toggleMobileSidebar() {
+        els.sidebar.classList.toggle('open');
+        els.sidebarOverlay.classList.toggle('open');
+      }
+
+      function closeMobileSidebar() {
+        els.sidebar.classList.remove('open');
+        els.sidebarOverlay.classList.remove('open');
+      }
+
+      function setActiveModality(mod) {
+        state.activeModality = mod;
+        Array.from(els.modalityFilters.children).forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.modality === mod);
+        });
+        renderSidebar();
+      }
+
+      /* ==========================================================================
+         EVENT LISTENERS & INITIALIZATION
+         ========================================================================== */
+      function bindEvents() {
+        // Theme Toggle
+        els.themeToggleBtn.addEventListener('click', () => {
+          const current = document.documentElement.getAttribute('data-theme');
+          applyTheme(current === 'dark' ? 'light' : 'dark');
+        });
+
+        // Mobile Drawer
+        els.mobileMenuBtn.addEventListener('click', toggleMobileSidebar);
+        els.sidebarOverlay.addEventListener('click', closeMobileSidebar);
+
+        // Search & Filter
+        els.searchInput.addEventListener('input', (e) => {
+          state.searchQuery = e.target.value;
+          renderSidebar();
+        });
+
+        els.modalityFilters.addEventListener('click', (e) => {
+          const btn = e.target.closest('.pill');
+          if (!btn) return;
+          setActiveModality(btn.dataset.modality);
+        });
+
+        // Template Selection
+        els.templateList.addEventListener('click', (e) => {
+          const card = e.target.closest('.template-card');
+          if (!card) return;
+          selectTemplate(card.dataset.id);
+        });
+
+        // Editor Actions
+        els.reportEditor.addEventListener('input', updateEditorMetrics);
+        els.nextFieldBtn.addEventListener('click', () => selectNextPlaceholder(false));
+        els.copyReportBtn.addEventListener('click', copyReportToClipboard);
+        els.resetDraftBtn.addEventListener('click', () => {
+          const tpl = getSelectedTemplate();
+          if (!tpl) return;
+          els.reportEditor.value = tpl.content;
+          updateEditorMetrics();
+          showToast('Draft reverted to master template.');
+        });
+
+        // Master CRUD
+        els.newTemplateBtn.addEventListener('click', () => openTemplateModal(null));
+        els.editMasterBtn.addEventListener('click', () => {
+          if (state.selectedId) openTemplateModal(state.selectedId);
+        });
+        els.duplicateBtn.addEventListener('click', duplicateCurrentTemplate);
+        els.deleteBtn.addEventListener('click', deleteCurrentTemplate);
+
+        // Template Modal
+        els.templateForm.addEventListener('submit', handleTemplateFormSubmit);
+        els.closeTemplateModalBtn.addEventListener('click', closeTemplateModal);
+        els.cancelTemplateModalBtn.addEventListener('click', closeTemplateModal);
+        els.templateModal.addEventListener('click', (e) => {
+          if (e.target === els.templateModal) closeTemplateModal();
+        });
+
+        // Confirm Modal
+        els.closeConfirmModalBtn.addEventListener('click', closeConfirmModal);
+        els.cancelConfirmBtn.addEventListener('click', closeConfirmModal);
+        els.proceedConfirmBtn.addEventListener('click', () => {
+          if (typeof state.confirmCallback === 'function') {
+            state.confirmCallback();
+          }
+          closeConfirmModal();
+        });
+        els.confirmModal.addEventListener('click', (e) => {
+          if (e.target === els.confirmModal) closeConfirmModal();
+        });
+
+        // Backup & Restore
+        els.exportBtn.addEventListener('click', exportTemplatesJSON);
+        els.importBtn.addEventListener('click', () => els.importFileInput.click());
+        els.importFileInput.addEventListener('change', handleImportJSON);
+        els.resetDefaultsBtn.addEventListener('click', resetToDefaults);
+
+        // GitHub Private Repo Sync
+        els.githubSyncBtn.addEventListener('click', openGithubModal);
+        els.closeGithubModalBtn.addEventListener('click', closeGithubModal);
+        els.githubSyncModal.addEventListener('click', (e) => {
+          if (e.target === els.githubSyncModal) closeGithubModal();
+        });
+        els.ghToggleTokenBtn.addEventListener('click', () => {
+          const isHidden = els.ghToken.type === 'password';
+          els.ghToken.type = isHidden ? 'text' : 'password';
+          els.ghEyeIcon.innerHTML = isHidden
+            ? '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>'
+            : '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+        });
+        els.ghPullBtn.addEventListener('click', pullFromGithub);
+        els.ghPushBtn.addEventListener('click', pushToGithub);
+        els.ghClearBtn.addEventListener('click', clearGithubCredentials);
+
+        // Global Keyboard Shortcuts
+        document.addEventListener('keydown', (e) => {
+          // Escape closes modals
+          if (e.key === 'Escape') {
+            if (els.templateModal.classList.contains('open')) closeTemplateModal();
+            if (els.confirmModal.classList.contains('open')) closeConfirmModal();
+            if (els.githubSyncModal.classList.contains('open')) closeGithubModal();
+            return;
+          }
+
+          // F2 jumps to next/previous placeholder
+          if (e.key === 'F2') {
+            if (!els.templateModal.classList.contains('open') && !els.confirmModal.classList.contains('open') && !els.githubSyncModal.classList.contains('open')) {
+              e.preventDefault();
+              selectNextPlaceholder(e.shiftKey);
+            }
+            return;
+          }
+
+          // '/' focuses search bar when not typing in an input/textarea
+          if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+            e.preventDefault();
+            els.searchInput.focus();
+            els.searchInput.select();
+          }
+        });
+      }
+
+      function init() {
+        initTheme();
+        updateGithubSyncDot();
+        state.templates = loadTemplates();
+        bindEvents();
+        if (state.templates.length > 0) {
+          selectTemplate(state.templates[0].id, false);
+        } else {
+          selectTemplate(null, false);
+        }
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
