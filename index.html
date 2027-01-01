@@ -299,6 +299,75 @@
       color: var(--text-primary);
     }
 
+    /* GitHub Sync Status Dot & Banner */
+    .sync-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      flex-shrink: 0;
+    }
+    .sync-dot.configured {
+      background: var(--accent-primary);
+      box-shadow: 0 0 0 2px var(--accent-primary-dim);
+    }
+
+    .token-input-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .token-input-wrapper .form-control {
+      padding-right: 40px;
+    }
+    .token-toggle-btn {
+      position: absolute;
+      right: 6px;
+      padding: 4px;
+      border-radius: var(--radius-sm);
+      color: var(--text-muted);
+    }
+    .token-toggle-btn:hover {
+      color: var(--text-primary);
+      background: var(--bg-surface-hover);
+    }
+
+    .sync-status-banner {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-input);
+      color: var(--text-secondary);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .sync-status-banner.success {
+      background: var(--accent-primary-dim);
+      border-color: rgba(45, 212, 191, 0.35);
+      color: var(--accent-primary);
+    }
+    .sync-status-banner.error {
+      background: var(--danger-dim);
+      border-color: rgba(248, 113, 113, 0.35);
+      color: var(--danger);
+    }
+    .sync-status-banner.loading {
+      background: var(--accent-blue-dim);
+      border-color: rgba(56, 189, 248, 0.35);
+      color: var(--accent-blue);
+    }
+    .sync-security-note {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      background: var(--bg-app);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      line-height: 1.45;
+    }
+
     /* ==========================================================================
        WORKSPACE (2-PANE)
        ========================================================================== */
@@ -868,6 +937,11 @@
       </div>
 
       <div class="header-actions">
+        <button id="githubSyncBtn" class="btn btn-secondary" title="Sync templates with your private GitHub repository">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
+          <span class="hide-mobile">GitHub Sync</span>
+          <span id="githubSyncDot" class="sync-dot" aria-hidden="true"></span>
+        </button>
         <input type="file" id="importFileInput" accept=".json,application/json" style="display:none">
         <button id="importBtn" class="btn btn-ghost" title="Import Templates from JSON">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
@@ -1065,6 +1139,75 @@
     </div>
   </div>
 
+  <!-- ==================== GITHUB PRIVATE REPO SYNC MODAL ==================== -->
+  <div id="githubSyncModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="githubSyncTitle">
+    <div class="modal" style="max-width: 540px;">
+      <div class="modal-header">
+        <h2 id="githubSyncTitle" class="modal-title" style="display: flex; align-items: center; gap: 8px;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-primary);"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
+          GitHub Private Repo Sync
+        </h2>
+        <button id="closeGithubModalBtn" class="btn-icon" aria-label="Close modal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div id="ghStatusBanner" class="sync-status-banner">
+          <span id="ghStatusText">Not synced yet. Enter your private repository details below.</span>
+        </div>
+
+        <div class="form-row" style="grid-template-columns: 1fr 1fr;">
+          <div class="form-group">
+            <label for="ghOwner" class="form-label">GitHub Username / Owner *</label>
+            <input type="text" id="ghOwner" class="form-control" placeholder="e.g., your-username" autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label for="ghRepo" class="form-label">Private Repository Name *</label>
+            <input type="text" id="ghRepo" class="form-control" placeholder="e.g., my-private-templates" autocomplete="off">
+          </div>
+        </div>
+
+        <div class="form-row" style="grid-template-columns: 1fr 140px;">
+          <div class="form-group">
+            <label for="ghPath" class="form-label">File Path</label>
+            <input type="text" id="ghPath" class="form-control" value="templates.json" placeholder="templates.json" autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label for="ghBranch" class="form-label">Branch</label>
+            <input type="text" id="ghBranch" class="form-control" value="main" placeholder="main" autocomplete="off">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="ghToken" class="form-label">Personal Access Token (Fine-Grained or Classic) *</label>
+          <div class="token-input-wrapper">
+            <input type="password" id="ghToken" class="form-control" placeholder="github_pat_... or ghp_..." autocomplete="new-password">
+            <button type="button" id="ghToggleTokenBtn" class="token-toggle-btn" title="Show/Hide Token" aria-label="Show or hide token">
+              <svg id="ghEyeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="sync-security-note">
+          <strong>Privacy Note:</strong> Your Personal Access Token and repository settings are stored <em>only</em> in this browser's <code>localStorage</code> and are sent directly to <code>api.github.com</code>.
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content: space-between; flex-wrap: wrap;">
+        <button type="button" id="ghClearBtn" class="btn btn-danger-soft">Clear Credentials</button>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button type="button" id="ghPullBtn" class="btn btn-secondary">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Pull (Load from GitHub)
+          </button>
+          <button type="button" id="ghPushBtn" class="btn btn-primary">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            Push (Save to GitHub)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== TOAST CONTAINER ==================== -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
@@ -1077,6 +1220,7 @@
          ========================================================================== */
       const STORAGE_KEY_TEMPLATES = 'radtemp_templates_v1';
       const STORAGE_KEY_THEME = 'radtemp_theme_v1';
+      const STORAGE_KEY_GITHUB = 'radtemp_github_sync_v1';
 
       const DEFAULT_TEMPLATES = [
         {
@@ -1233,6 +1377,8 @@ IMPRESSION:
         mobileMenuBtn: document.getElementById('mobileMenuBtn'),
         sidebar: document.getElementById('sidebar'),
         sidebarOverlay: document.getElementById('sidebarOverlay'),
+        githubSyncBtn: document.getElementById('githubSyncBtn'),
+        githubSyncDot: document.getElementById('githubSyncDot'),
         importFileInput: document.getElementById('importFileInput'),
         importBtn: document.getElementById('importBtn'),
         exportBtn: document.getElementById('exportBtn'),
@@ -1282,6 +1428,22 @@ IMPRESSION:
         closeConfirmModalBtn: document.getElementById('closeConfirmModalBtn'),
         cancelConfirmBtn: document.getElementById('cancelConfirmBtn'),
         proceedConfirmBtn: document.getElementById('proceedConfirmBtn'),
+
+        // GitHub Sync Modal
+        githubSyncModal: document.getElementById('githubSyncModal'),
+        closeGithubModalBtn: document.getElementById('closeGithubModalBtn'),
+        ghStatusBanner: document.getElementById('ghStatusBanner'),
+        ghStatusText: document.getElementById('ghStatusText'),
+        ghOwner: document.getElementById('ghOwner'),
+        ghRepo: document.getElementById('ghRepo'),
+        ghPath: document.getElementById('ghPath'),
+        ghBranch: document.getElementById('ghBranch'),
+        ghToken: document.getElementById('ghToken'),
+        ghToggleTokenBtn: document.getElementById('ghToggleTokenBtn'),
+        ghEyeIcon: document.getElementById('ghEyeIcon'),
+        ghClearBtn: document.getElementById('ghClearBtn'),
+        ghPullBtn: document.getElementById('ghPullBtn'),
+        ghPushBtn: document.getElementById('ghPushBtn'),
 
         // Toast
         toastContainer: document.getElementById('toastContainer')
@@ -1734,6 +1896,281 @@ IMPRESSION:
       }
 
       /* ==========================================================================
+         GITHUB PRIVATE REPO SYNC (REST API + UTF-8 Safe Base64)
+         ========================================================================== */
+      function loadGithubConfig() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY_GITHUB);
+          if (raw) {
+            return JSON.parse(raw);
+          }
+        } catch (err) {
+          console.error('Failed to load GitHub config:', err);
+        }
+        return { owner: '', repo: '', path: 'templates.json', branch: 'main', token: '', sha: '', lastSync: '' };
+      }
+
+      function saveGithubConfig(cfg) {
+        try {
+          localStorage.setItem(STORAGE_KEY_GITHUB, JSON.stringify(cfg));
+        } catch (err) {
+          console.error('Failed to save GitHub config:', err);
+        }
+        updateGithubSyncDot();
+      }
+
+      function updateGithubSyncDot() {
+        const cfg = loadGithubConfig();
+        const isConfigured = Boolean(cfg.owner && cfg.repo && cfg.token);
+        els.githubSyncDot.classList.toggle('configured', isConfigured);
+      }
+
+      function setGithubStatus(message, type = 'idle') {
+        els.ghStatusBanner.className = 'sync-status-banner' + (type !== 'idle' ? ` ${type}` : '');
+        els.ghStatusText.textContent = message;
+      }
+
+      function utf8ToBase64(str) {
+        const bytes = new TextEncoder().encode(str);
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) {
+          binary += String.fromCharCode(bytes[i]);
+        }
+        return btoa(binary);
+      }
+
+      function base64ToUtf8(b64) {
+        const clean = b64.replace(/\s+/g, '');
+        const binary = atob(clean);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        return new TextDecoder().decode(bytes);
+      }
+
+      function getGithubFormConfig() {
+        const existing = loadGithubConfig();
+        const cfg = {
+          owner: els.ghOwner.value.trim(),
+          repo: els.ghRepo.value.trim(),
+          path: (els.ghPath.value.trim() || 'templates.json').replace(/^\/+/, ''),
+          branch: els.ghBranch.value.trim() || 'main',
+          token: els.ghToken.value.trim(),
+          sha: existing.sha || '',
+          lastSync: existing.lastSync || ''
+        };
+        if (!cfg.owner || !cfg.repo || !cfg.token) {
+          setGithubStatus('Please fill in Owner, Repository Name, and Personal Access Token.', 'error');
+          return null;
+        }
+        saveGithubConfig(cfg);
+        return cfg;
+      }
+
+      function encodeRepoPath(path) {
+        return path.split('/').map(encodeURIComponent).join('/');
+      }
+
+      function formatGithubError(status, detail) {
+        if (status === 401) return '401 Bad Credentials — Check that your Personal Access Token is valid and not expired.';
+        if (status === 403) return '403 Forbidden — Ensure your token has Contents Read & Write permission for this repo.';
+        if (status === 404) return '404 Not Found — Check the owner, repository name, branch, or file path.';
+        if (status === 409) return '409 Conflict — File changed remotely. Try Pulling first, then Push again.';
+        return `GitHub API Error (${status}): ${detail || 'Request failed.'}`;
+      }
+
+      function setSyncButtonsDisabled(disabled) {
+        els.ghPullBtn.disabled = disabled;
+        els.ghPushBtn.disabled = disabled;
+        els.ghClearBtn.disabled = disabled;
+      }
+
+      async function pullFromGithub() {
+        const cfg = getGithubFormConfig();
+        if (!cfg) return;
+
+        setSyncButtonsDisabled(true);
+        setGithubStatus('Pulling templates from GitHub...', 'loading');
+
+        try {
+          const url = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${encodeRepoPath(cfg.path)}?ref=${encodeURIComponent(cfg.branch)}`;
+          const res = await fetch(url, {
+            method: 'GET',
+            headers: {
+              'Authorization': `Bearer ${cfg.token}`,
+              'Accept': 'application/vnd.github+json'
+            }
+          });
+
+          if (!res.ok) {
+            let detail = '';
+            try { const errData = await res.json(); detail = errData.message || ''; } catch (_) {}
+            setGithubStatus(formatGithubError(res.status, detail), 'error');
+            return;
+          }
+
+          const data = await res.json();
+          if (!data || typeof data.content !== 'string') {
+            setGithubStatus('File found, but content could not be read.', 'error');
+            return;
+          }
+
+          const decoded = base64ToUtf8(data.content);
+          const parsed = JSON.parse(decoded);
+          if (!Array.isArray(parsed)) {
+            setGithubStatus('Invalid JSON format: file must contain an array of templates.', 'error');
+            return;
+          }
+
+          const valid = parsed.filter(item =>
+            item && typeof item.title === 'string' && typeof item.content === 'string'
+          ).map(item => ({
+            id: item.id || generateId(),
+            title: item.title.trim(),
+            modality: ['CT', 'MRI', 'X-Ray', 'Ultrasound', 'Other'].includes(item.modality) ? item.modality : 'Other',
+            tags: typeof item.tags === 'string' ? item.tags : '',
+            content: item.content
+          }));
+
+          state.templates = valid;
+          saveTemplates(state.templates);
+          if (state.templates.length > 0) {
+            selectTemplate(state.templates[0].id, false);
+          } else {
+            selectTemplate(null, false);
+          }
+
+          const timestamp = new Date().toLocaleString();
+          cfg.sha = data.sha || '';
+          cfg.lastSync = timestamp;
+          saveGithubConfig(cfg);
+
+          setGithubStatus(`Pulled ${valid.length} template(s) successfully. Last sync: ${timestamp}`, 'success');
+          showToast(`Pulled ${valid.length} template(s) from GitHub.`);
+        } catch (err) {
+          console.error('GitHub Pull failed:', err);
+          setGithubStatus(`Pull failed: ${err.message || 'Network or JSON error.'}`, 'error');
+        } finally {
+          setSyncButtonsDisabled(false);
+        }
+      }
+
+      async function pushToGithub() {
+        const cfg = getGithubFormConfig();
+        if (!cfg) return;
+
+        setSyncButtonsDisabled(true);
+        setGithubStatus('Saving templates to GitHub...', 'loading');
+
+        try {
+          const baseUrl = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${encodeRepoPath(cfg.path)}`;
+
+          // Fetch latest SHA if missing (or to verify whether the file already exists)
+          let sha = cfg.sha || '';
+          if (!sha) {
+            const getRes = await fetch(`${baseUrl}?ref=${encodeURIComponent(cfg.branch)}`, {
+              method: 'GET',
+              headers: {
+                'Authorization': `Bearer ${cfg.token}`,
+                'Accept': 'application/vnd.github+json'
+              }
+            });
+            if (getRes.ok) {
+              const existingFile = await getRes.json();
+              sha = existingFile.sha || '';
+            } else if (getRes.status !== 404) {
+              let detail = '';
+              try { const errData = await getRes.json(); detail = errData.message || ''; } catch (_) {}
+              setGithubStatus(formatGithubError(getRes.status, detail), 'error');
+              return;
+            }
+          }
+
+          const jsonPayload = JSON.stringify(state.templates, null, 2);
+          const body = {
+            message: `Update radiology templates (${new Date().toISOString().slice(0, 10)})`,
+            content: utf8ToBase64(jsonPayload),
+            branch: cfg.branch
+          };
+          if (sha) {
+            body.sha = sha;
+          }
+
+          const putRes = await fetch(baseUrl, {
+            method: 'PUT',
+            headers: {
+              'Authorization': `Bearer ${cfg.token}`,
+              'Accept': 'application/vnd.github+json',
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(body)
+          });
+
+          if (!putRes.ok) {
+            let detail = '';
+            try { const errData = await putRes.json(); detail = errData.message || ''; } catch (_) {}
+            // Clear stale SHA on 409 so a retry can re-fetch
+            if (putRes.status === 409) {
+              cfg.sha = '';
+              saveGithubConfig(cfg);
+            }
+            setGithubStatus(formatGithubError(putRes.status, detail), 'error');
+            return;
+          }
+
+          const putData = await putRes.json();
+          const timestamp = new Date().toLocaleString();
+          cfg.sha = (putData.content && putData.content.sha) ? putData.content.sha : '';
+          cfg.lastSync = timestamp;
+          saveGithubConfig(cfg);
+
+          setGithubStatus(`Pushed ${state.templates.length} template(s) successfully. Last sync: ${timestamp}`, 'success');
+          showToast(`Saved ${state.templates.length} template(s) to GitHub.`);
+        } catch (err) {
+          console.error('GitHub Push failed:', err);
+          setGithubStatus(`Push failed: ${err.message || 'Network error.'}`, 'error');
+        } finally {
+          setSyncButtonsDisabled(false);
+        }
+      }
+
+      function openGithubModal() {
+        const cfg = loadGithubConfig();
+        els.ghOwner.value = cfg.owner || '';
+        els.ghRepo.value = cfg.repo || '';
+        els.ghPath.value = cfg.path || 'templates.json';
+        els.ghBranch.value = cfg.branch || 'main';
+        els.ghToken.value = cfg.token || '';
+        els.ghToken.type = 'password';
+
+        if (cfg.lastSync) {
+          setGithubStatus(`Last sync: ${cfg.lastSync}`, 'success');
+        } else if (cfg.owner && cfg.repo && cfg.token) {
+          setGithubStatus('Ready to Pull or Push templates.', 'idle');
+        } else {
+          setGithubStatus('Not synced yet. Enter your private repository details below.', 'idle');
+        }
+        els.githubSyncModal.classList.add('open');
+      }
+
+      function closeGithubModal() {
+        els.githubSyncModal.classList.remove('open');
+      }
+
+      function clearGithubCredentials() {
+        localStorage.removeItem(STORAGE_KEY_GITHUB);
+        els.ghOwner.value = '';
+        els.ghRepo.value = '';
+        els.ghPath.value = 'templates.json';
+        els.ghBranch.value = 'main';
+        els.ghToken.value = '';
+        updateGithubSyncDot();
+        setGithubStatus('GitHub credentials cleared from this browser.', 'idle');
+        showToast('GitHub credentials cleared.');
+      }
+
+      /* ==========================================================================
          MOBILE SIDEBAR HELPERS
          ========================================================================== */
       function toggleMobileSidebar() {
@@ -1834,18 +2271,36 @@ IMPRESSION:
         els.importFileInput.addEventListener('change', handleImportJSON);
         els.resetDefaultsBtn.addEventListener('click', resetToDefaults);
 
+        // GitHub Private Repo Sync
+        els.githubSyncBtn.addEventListener('click', openGithubModal);
+        els.closeGithubModalBtn.addEventListener('click', closeGithubModal);
+        els.githubSyncModal.addEventListener('click', (e) => {
+          if (e.target === els.githubSyncModal) closeGithubModal();
+        });
+        els.ghToggleTokenBtn.addEventListener('click', () => {
+          const isHidden = els.ghToken.type === 'password';
+          els.ghToken.type = isHidden ? 'text' : 'password';
+          els.ghEyeIcon.innerHTML = isHidden
+            ? '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>'
+            : '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+        });
+        els.ghPullBtn.addEventListener('click', pullFromGithub);
+        els.ghPushBtn.addEventListener('click', pushToGithub);
+        els.ghClearBtn.addEventListener('click', clearGithubCredentials);
+
         // Global Keyboard Shortcuts
         document.addEventListener('keydown', (e) => {
           // Escape closes modals
           if (e.key === 'Escape') {
             if (els.templateModal.classList.contains('open')) closeTemplateModal();
             if (els.confirmModal.classList.contains('open')) closeConfirmModal();
+            if (els.githubSyncModal.classList.contains('open')) closeGithubModal();
             return;
           }
 
           // F2 jumps to next/previous placeholder
           if (e.key === 'F2') {
-            if (!els.templateModal.classList.contains('open') && !els.confirmModal.classList.contains('open')) {
+            if (!els.templateModal.classList.contains('open') && !els.confirmModal.classList.contains('open') && !els.githubSyncModal.classList.contains('open')) {
               e.preventDefault();
               selectNextPlaceholder(e.shiftKey);
             }
@@ -1863,6 +2318,7 @@ IMPRESSION:
 
       function init() {
         initTheme();
+        updateGithubSyncDot();
         state.templates = loadTemplates();
         bindEvents();
         if (state.templates.length > 0) {
