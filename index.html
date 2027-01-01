@@ -1029,9 +1029,9 @@
           <!-- Drafting Toolbar -->
           <div class="editor-toolbar">
             <div class="toolbar-group">
-              <button id="nextFieldBtn" class="btn btn-accent-soft" title="Jump to next bracketed placeholder (Shortcut: F2, Shift+F2 for previous)">
+              <button id="nextFieldBtn" class="btn btn-accent-soft" title="Jump to next bracketed placeholder (Shortcut: Tab, Shift+Tab for previous)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-                Next Field [F2]
+                Next Field [Tab]
               </button>
               <span id="placeholderCounter" class="placeholder-counter">0 fields left</span>
             </div>
@@ -1109,7 +1109,7 @@
           <div class="form-group">
             <label for="tplContent" class="form-label">Structured Report Body *</label>
             <textarea id="tplContent" class="form-control" required placeholder="CLINICAL HISTORY: [indication]&#10;&#10;TECHNIQUE: ..."></textarea>
-            <span class="form-hint">Tip: Wrap fillable fields in square brackets like <code>[indication]</code> or <code>[none]</code> to jump between them with F2.</span>
+            <span class="form-hint">Tip: Wrap fillable fields in square brackets like <code>[indication]</code> or <code>[none]</code> to jump between them with Tab (Shift+Tab for previous).</span>
           </div>
         </div>
         <div class="modal-footer">
@@ -1622,7 +1622,7 @@ IMPRESSION:
       }
 
       /* ==========================================================================
-         DICTATION-STYLE PLACEHOLDER NAVIGATION (F2 / Shift+F2)
+         DICTATION-STYLE PLACEHOLDER NAVIGATION (Tab / Shift+Tab)
          ========================================================================== */
       function selectNextPlaceholder(reverse = false) {
         const ta = els.reportEditor;
@@ -2298,11 +2298,14 @@ IMPRESSION:
             return;
           }
 
-          // F2 jumps to next/previous placeholder
-          if (e.key === 'F2') {
+          // Tab / Shift+Tab jumps to next/previous placeholder when drafting in the report editor
+          if (e.key === 'Tab' && document.activeElement === els.reportEditor) {
             if (!els.templateModal.classList.contains('open') && !els.confirmModal.classList.contains('open') && !els.githubSyncModal.classList.contains('open')) {
-              e.preventDefault();
-              selectNextPlaceholder(e.shiftKey);
+              const hasPlaceholders = /\[[^\]]+\]/.test(els.reportEditor.value);
+              if (hasPlaceholders) {
+                e.preventDefault();
+                selectNextPlaceholder(e.shiftKey);
+              }
             }
             return;
           }
