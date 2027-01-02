@@ -893,6 +893,82 @@
       border-color: var(--accent-primary);
     }
 
+    /* Rich Text Formatting Toolbar */
+    .format-toolbar {
+      padding: 6px 20px;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .fmt-btn {
+      width: 30px;
+      height: 28px;
+      border-radius: var(--radius-sm);
+      color: var(--text-secondary);
+      background: transparent;
+      border: 1px solid transparent;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 0;
+    }
+    .fmt-btn:hover {
+      background: var(--bg-surface-hover);
+      color: var(--text-primary);
+      border-color: var(--border-subtle);
+    }
+    .fmt-btn.active {
+      background: var(--accent-primary-dim);
+      color: var(--accent-primary);
+      border-color: rgba(45, 212, 191, 0.35);
+    }
+    .fmt-btn svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    .fmt-divider {
+      width: 1px;
+      height: 18px;
+      background: var(--border-strong);
+      margin: 0 4px;
+    }
+
+    .fmt-select {
+      height: 28px;
+      padding: 0 6px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    /* Rich Text ContentEditable Surface */
+    .report-editor-rich {
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      outline: none;
+      font-family: var(--font-sans);
+      font-size: 14.5px;
+      line-height: 1.65;
+    }
+    .report-editor-rich:empty::before {
+      content: attr(data-placeholder);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+    .report-editor-rich ul,
+    .report-editor-rich ol {
+      padding-left: 24px;
+      margin: 6px 0;
+    }
+
     /* Editor Footer */
     .editor-footer {
       padding: 8px 20px;
@@ -1347,6 +1423,10 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
                 Reset Draft
               </button>
+              <button id="exportWordBtn" class="btn btn-secondary" title="Download formatted report as a Word (.doc) file">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 18 15 15"/></svg>
+                Export Word
+              </button>
               <button id="copyReportBtn" class="btn btn-primary" title="Copy report text to clipboard">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
                 Copy Report
@@ -1355,8 +1435,51 @@
           </div>
 
           <!-- Live Report Textarea -->
+          <div id="formatToolbar" class="format-toolbar" role="toolbar" aria-label="Text formatting">
+            <select id="fmtFontSize" class="fmt-select" title="Font Size" aria-label="Font Size">
+              <option value="2">Small</option>
+              <option value="3" selected>Normal</option>
+              <option value="4">Large</option>
+              <option value="5">Heading</option>
+            </select>
+            <div class="fmt-divider"></div>
+            <button type="button" class="fmt-btn" data-cmd="bold" title="Bold (Ctrl+B)" aria-label="Bold"><strong>B</strong></button>
+            <button type="button" class="fmt-btn" data-cmd="italic" title="Italic (Ctrl+I)" aria-label="Italic"><em>I</em></button>
+            <button type="button" class="fmt-btn" data-cmd="underline" title="Underline (Ctrl+U)" aria-label="Underline"><span style="text-decoration:underline;">U</span></button>
+            <button type="button" class="fmt-btn" data-cmd="strikeThrough" title="Strikethrough" aria-label="Strikethrough"><span style="text-decoration:line-through;">S</span></button>
+            <div class="fmt-divider"></div>
+            <button type="button" class="fmt-btn" data-cmd="justifyLeft" title="Align Left" aria-label="Align Left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="15" y2="12"/><line x1="3" y1="18" x2="18" y2="18"/></svg>
+            </button>
+            <button type="button" class="fmt-btn" data-cmd="justifyCenter" title="Align Center" aria-label="Align Center">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+            </button>
+            <button type="button" class="fmt-btn" data-cmd="justifyRight" title="Align Right" aria-label="Align Right">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="9" y1="12" x2="21" y2="12"/><line x1="6" y1="18" x2="21" y2="18"/></svg>
+            </button>
+            <button type="button" class="fmt-btn" data-cmd="justifyFull" title="Justify" aria-label="Justify">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+            </button>
+            <div class="fmt-divider"></div>
+            <button type="button" class="fmt-btn" data-cmd="insertUnorderedList" title="Bullet List" aria-label="Bullet List">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="9" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></svg>
+            </button>
+            <button type="button" class="fmt-btn" data-cmd="insertOrderedList" title="Numbered List" aria-label="Numbered List">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="10" y1="6" x2="20" y2="6"/><line x1="10" y1="12" x2="20" y2="12"/><line x1="10" y1="18" x2="20" y2="18"/><path d="M4 6h1v4"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg>
+            </button>
+            <button type="button" class="fmt-btn" data-cmd="removeFormat" title="Clear Formatting" aria-label="Clear Formatting">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h16v3"/><path d="M5 20h6"/><path d="M13 4 8 20"/><line x1="18" y1="13" x2="12" y2="19"/><line x1="12" y1="13" x2="18" y2="19"/></svg>
+            </button>
+            <div class="fmt-divider"></div>
+            <button type="button" class="fmt-btn" data-cmd="undo" title="Undo (Ctrl+Z)" aria-label="Undo">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+            </button>
+            <button type="button" class="fmt-btn" data-cmd="redo" title="Redo (Ctrl+Y)" aria-label="Redo">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 14 20 9 15 4"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>
+            </button>
+          </div>
           <div class="editor-body">
-            <textarea id="reportEditor" class="report-textarea" spellcheck="true" placeholder="Select a template from the sidebar to begin drafting..."></textarea>
+            <div id="reportEditor" class="report-textarea report-editor-rich" contenteditable="true" spellcheck="true" data-placeholder="Select a template from the sidebar to begin drafting..."></div>
           </div>
 
           <!-- Status Footer -->
@@ -1770,7 +1893,10 @@ IMPRESSION:
         nextFieldBtn: document.getElementById('nextFieldBtn'),
         placeholderCounter: document.getElementById('placeholderCounter'),
         resetDraftBtn: document.getElementById('resetDraftBtn'),
+        exportWordBtn: document.getElementById('exportWordBtn'),
         copyReportBtn: document.getElementById('copyReportBtn'),
+        formatToolbar: document.getElementById('formatToolbar'),
+        fmtFontSize: document.getElementById('fmtFontSize'),
         reportEditor: document.getElementById('reportEditor'),
         draftStatusDot: document.getElementById('draftStatusDot'),
         draftStatusText: document.getElementById('draftStatusText'),
@@ -1969,21 +2095,39 @@ IMPRESSION:
       }
 
       /* ==========================================================================
-         RENDERING
+         RICH TEXT EDITOR HELPERS
          ========================================================================== */
-      function getFilteredTemplates() {
-        const q = state.searchQuery.trim().toLowerCase();
-        return state.templates.filter(t => {
-          const matchesMod = state.activeModality === 'All' || t.modality === state.activeModality;
-          if (!matchesMod) return false;
-          if (!q) return true;
-          return (
-            t.title.toLowerCase().includes(q) ||
-            (t.folder && t.folder.toLowerCase().includes(q)) ||
-            (t.tags && t.tags.toLowerCase().includes(q)) ||
-            t.content.toLowerCase().includes(q)
-          );
+      function getEditorPlainText() {
+        return (els.reportEditor.innerText || '').replace(/\r\n/g, '\n');
+      }
+
+      function setEditorPlainText(text) {
+        els.reportEditor.innerText = text || '';
+      }
+
+      function updateFormatToolbarState() {
+        if (!els.formatToolbar) return;
+        const cmds = ['bold', 'italic', 'underline', 'strikeThrough', 'justifyLeft', 'justifyCenter', 'justifyRight', 'justifyFull', 'insertUnorderedList', 'insertOrderedList'];
+        cmds.forEach(cmd => {
+          const btn = els.formatToolbar.querySelector(`[data-cmd="${cmd}"]`);
+          if (!btn) return;
+          let active = false;
+          try {
+            active = document.queryCommandState(cmd);
+          } catch (_) {}
+          btn.classList.toggle('active', active);
         });
+      }
+
+      function execFormatCommand(cmd, value = null) {
+        els.reportEditor.focus();
+        try {
+          document.execCommand(cmd, false, value);
+        } catch (err) {
+          console.error('Formatting command failed:', cmd, err);
+        }
+        updateFormatToolbarState();
+        updateEditorMetrics();
       }
 
       function renderFolderDatalist() {
@@ -2163,9 +2307,10 @@ IMPRESSION:
           els.activeFolderBadge.style.display = 'none';
         }
         els.activeTags.textContent = tpl.tags || 'No tags';
-        els.reportEditor.value = tpl.content;
+        setEditorPlainText(tpl.content);
 
         updateEditorMetrics();
+        updateFormatToolbarState();
         renderSidebar();
 
         if (closeMobileDrawer) {
@@ -2174,7 +2319,7 @@ IMPRESSION:
       }
 
       function updateEditorMetrics() {
-        const text = els.reportEditor.value;
+        const text = getEditorPlainText();
         const tpl = getSelectedTemplate();
 
         // Word & char count
@@ -2195,7 +2340,7 @@ IMPRESSION:
         }
 
         // Draft modified status
-        const isModified = tpl && text !== tpl.content;
+        const isModified = tpl && text.trim() !== (tpl.content || '').trim();
         if (isModified) {
           els.draftStatusDot.classList.add('modified');
           els.draftStatusText.textContent = 'Working draft (unsaved patient edits — master unchanged)';
@@ -2209,13 +2354,20 @@ IMPRESSION:
          DICTATION-STYLE PLACEHOLDER NAVIGATION (Tab / Shift+Tab)
          ========================================================================== */
       function selectNextPlaceholder(reverse = false) {
-        const ta = els.reportEditor;
-        const text = ta.value;
+        const root = els.reportEditor;
+        const textNodes = [];
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+        let node;
+        let fullText = '';
+        while ((node = walker.nextNode())) {
+          textNodes.push({ node, start: fullText.length, end: fullText.length + node.nodeValue.length });
+          fullText += node.nodeValue;
+        }
+
         const regex = /\[[^\]]+\]/g;
         const matches = [];
         let m;
-
-        while ((m = regex.exec(text)) !== null) {
+        while ((m = regex.exec(fullText)) !== null) {
           matches.push({ start: m.index, end: m.index + m[0].length });
         }
 
@@ -2224,14 +2376,28 @@ IMPRESSION:
           return;
         }
 
+        const getGlobalOffset = (container, offset) => {
+          for (const item of textNodes) {
+            if (item.node === container) return item.start + offset;
+          }
+          return 0;
+        };
+
+        const sel = window.getSelection();
+        let caretStart = 0;
+        let caretEnd = 0;
+        if (sel && sel.rangeCount > 0 && root.contains(sel.anchorNode)) {
+          const r = sel.getRangeAt(0);
+          caretStart = getGlobalOffset(r.startContainer, r.startOffset);
+          caretEnd = getGlobalOffset(r.endContainer, r.endOffset);
+        }
+
         let target = null;
         if (!reverse) {
-          const cursor = ta.selectionEnd;
-          target = matches.find(item => item.start >= cursor) || matches[0];
+          target = matches.find(item => item.start >= caretEnd) || matches[0];
         } else {
-          const cursor = ta.selectionStart;
           for (let i = matches.length - 1; i >= 0; i--) {
-            if (matches[i].end <= cursor) {
+            if (matches[i].end <= caretStart) {
               target = matches[i];
               break;
             }
@@ -2239,26 +2405,46 @@ IMPRESSION:
           if (!target) target = matches[matches.length - 1];
         }
 
-        ta.focus();
-        ta.setSelectionRange(target.start, target.end);
+        const resolvePos = (globalIdx) => {
+          for (const item of textNodes) {
+            if (globalIdx >= item.start && globalIdx <= item.end) {
+              return { node: item.node, offset: globalIdx - item.start };
+            }
+          }
+          const last = textNodes[textNodes.length - 1];
+          return { node: last.node, offset: last.node.nodeValue.length };
+        };
 
-        // Scroll textarea smoothly to bring selection into view
-        const linesBefore = text.slice(0, target.start).split('\n').length - 1;
-        const lineHeight = 23;
-        const targetScroll = Math.max(0, linesBefore * lineHeight - ta.clientHeight / 3);
-        ta.scrollTop = targetScroll;
+        const startPos = resolvePos(target.start);
+        const endPos = resolvePos(target.end);
+        const range = document.createRange();
+        range.setStart(startPos.node, startPos.offset);
+        range.setEnd(endPos.node, endPos.offset);
+
+        root.focus();
+        sel.removeAllRanges();
+        sel.addRange(range);
+
+        // Ensure selected placeholder is visible
+        const rect = range.getBoundingClientRect();
+        const rootRect = root.getBoundingClientRect();
+        if (rect.top < rootRect.top + 20 || rect.bottom > rootRect.bottom - 20) {
+          root.scrollTop += (rect.top - rootRect.top) - root.clientHeight / 3;
+        }
+        updateFormatToolbarState();
       }
 
       /* ==========================================================================
          CLIPBOARD COPY (Offline & iFrame Safe)
          ========================================================================== */
       function copyReportToClipboard() {
-        const text = els.reportEditor.value;
+        const text = getEditorPlainText();
         if (!text.trim()) {
           showToast('Report is empty.', true);
           return;
         }
 
+        const html = els.reportEditor.innerHTML;
         const fallbackCopy = () => {
           const temp = document.createElement('textarea');
           temp.value = text;
@@ -2275,12 +2461,80 @@ IMPRESSION:
           document.body.removeChild(temp);
         };
 
-        if (navigator.clipboard && navigator.clipboard.writeText) {
+        if (navigator.clipboard && window.ClipboardItem) {
+          const item = new ClipboardItem({
+            'text/html': new Blob([html], { type: 'text/html' }),
+            'text/plain': new Blob([text], { type: 'text/plain' })
+          });
+          navigator.clipboard.write([item])
+            .then(() => showToast('Formatted report copied to clipboard.'))
+            .catch(() => {
+              navigator.clipboard.writeText(text)
+                .then(() => showToast('Report copied to clipboard.'))
+                .catch(fallbackCopy);
+            });
+        } else if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(text)
             .then(() => showToast('Report copied to clipboard.'))
             .catch(fallbackCopy);
         } else {
           fallbackCopy();
+        }
+      }
+
+      /* ==========================================================================
+         EXPORT REPORT AS WORD (.DOC) — Offline, Preserves Rich Formatting
+         ========================================================================== */
+      function exportReportAsWord() {
+        const text = getEditorPlainText();
+        if (!text.trim()) {
+          showToast('Report is empty.', true);
+          return;
+        }
+
+        const tpl = getSelectedTemplate();
+        const rawTitle = (tpl && tpl.title) ? tpl.title : 'radiology-report';
+        const safeName = rawTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'radiology-report';
+        const dateStr = new Date().toISOString().slice(0, 10);
+        const filename = `${safeName}-${dateStr}.doc`;
+
+        const htmlContent = els.reportEditor.innerHTML;
+        const wordDoc = `<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:w="urn:schemas-microsoft-com:office:word"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+  <meta charset="utf-8">
+  <title>${escapeHtml(rawTitle)}</title>
+  <style>
+    @page { margin: 0.75in; }
+    body {
+      font-family: Calibri, Arial, Helvetica, sans-serif;
+      font-size: 11pt;
+      line-height: 1.45;
+      color: #111827;
+      white-space: pre-wrap;
+    }
+    ul, ol { margin: 4pt 0; padding-left: 20pt; }
+  </style>
+</head>
+<body>${htmlContent}</body>
+</html>`;
+
+        try {
+          const blob = new Blob(['\ufeff', wordDoc], { type: 'application/msword;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast(`Exported "${filename}".`);
+        } catch (err) {
+          console.error('Word export failed:', err);
+          showToast('Failed to export Word document.', true);
         }
       }
 
@@ -3048,13 +3302,33 @@ IMPRESSION:
 
         // Editor Actions
         els.reportEditor.addEventListener('input', updateEditorMetrics);
+        els.reportEditor.addEventListener('keyup', updateFormatToolbarState);
+        els.reportEditor.addEventListener('mouseup', updateFormatToolbarState);
+        if (els.formatToolbar) {
+          els.formatToolbar.addEventListener('mousedown', (e) => {
+            // Keep focus/selection inside the editor when clicking toolbar buttons
+            if (e.target.closest('.fmt-btn')) e.preventDefault();
+          });
+          els.formatToolbar.addEventListener('click', (e) => {
+            const btn = e.target.closest('.fmt-btn');
+            if (!btn) return;
+            execFormatCommand(btn.dataset.cmd);
+          });
+        }
+        if (els.fmtFontSize) {
+          els.fmtFontSize.addEventListener('change', (e) => {
+            execFormatCommand('fontSize', e.target.value);
+          });
+        }
         els.nextFieldBtn.addEventListener('click', () => selectNextPlaceholder(false));
+        els.exportWordBtn.addEventListener('click', exportReportAsWord);
         els.copyReportBtn.addEventListener('click', copyReportToClipboard);
         els.resetDraftBtn.addEventListener('click', () => {
           const tpl = getSelectedTemplate();
           if (!tpl) return;
-          els.reportEditor.value = tpl.content;
+          setEditorPlainText(tpl.content);
           updateEditorMetrics();
+          updateFormatToolbarState();
           showToast('Draft reverted to master template.');
         });
 
@@ -3149,9 +3423,9 @@ IMPRESSION:
           }
 
           // Tab / Shift+Tab jumps to next/previous placeholder when drafting in the report editor
-          if (e.key === 'Tab' && document.activeElement === els.reportEditor) {
+          if (e.key === 'Tab' && (document.activeElement === els.reportEditor || els.reportEditor.contains(document.activeElement))) {
             if (!els.templateModal.classList.contains('open') && !els.confirmModal.classList.contains('open') && !els.githubSyncModal.classList.contains('open')) {
-              const hasPlaceholders = /\[[^\]]+\]/.test(els.reportEditor.value);
+              const hasPlaceholders = /\[[^\]]+\]/.test(getEditorPlainText());
               if (hasPlaceholders) {
                 e.preventDefault();
                 selectNextPlaceholder(e.shiftKey);
@@ -3160,8 +3434,8 @@ IMPRESSION:
             return;
           }
 
-          // '/' focuses search bar when not typing in an input/textarea
-          if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+          // '/' focuses search bar when not typing in an input/textarea/contenteditable
+          if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName) && !document.activeElement.isContentEditable) {
             e.preventDefault();
             els.searchInput.focus();
             els.searchInput.select();
